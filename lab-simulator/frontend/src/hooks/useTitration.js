@@ -9,7 +9,7 @@ export default function useTitration() {
 
   const {
     volumeAdded, expectedVolume, currentColor, maxBuretteVolume,
-    dropVolume, streamVolume, colorTransitions,
+    fineVolume, dropVolume, streamVolume,
     addDrop, addStream, addVolume, isDropping, setIsDropping,
     isNearEndpoint, isPastEndpoint, getProgress,
   } = useTitrationStore();
@@ -20,6 +20,11 @@ export default function useTitration() {
   const handleDrop = useCallback(() => {
     addDrop();
   }, [addDrop]);
+
+  // Fine control: add the small fine increment (e.g. 0.01 mL) to hit exact readings.
+  const handleFine = useCallback(() => {
+    addVolume(fineVolume);
+  }, [addVolume, fineVolume]);
 
   const startStream = useCallback(() => {
     setIsDropping(true);
@@ -46,10 +51,12 @@ export default function useTitration() {
     progress,
     isDropping,
     handleDrop,
+    handleFine,
     startStream,
     stopStream,
     isNearEndpoint: isNearEndpoint(),
     isPastEndpoint: isPastEndpoint(),
+    fineVolume,
     dropVolume,
     streamVolume,
   };

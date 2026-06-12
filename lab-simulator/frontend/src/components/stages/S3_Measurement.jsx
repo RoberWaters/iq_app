@@ -20,7 +20,7 @@ const SAMPLE_LABELS = {
 export default function S3_Measurement() {
   const navigate = useNavigate();
   const {
-    practiceConfig, practiceId, sessionId,
+    practiceConfig, practiceId, sessionId, selectedInstruments,
     setMeasurement, setSelectedSampleId, setCurrentStage,
   } = useSimulatorStore();
   const measurement = practiceConfig?.measurement;
@@ -28,17 +28,39 @@ export default function S3_Measurement() {
   const isMass = measurement?.type === 'mass';
   const isBottle = measurement?.source === 'bottle';
 
-  const [volume, setVolume] = useState(isFixed ? (measurement?.defaultValue || 10) : 0);
+  // When the practice offers several volumetric pipettes (P3: 10/20/25 mL),
+  // the volume delivered is the capacity of the pipette chosen in Stage 2.
+  const chosenPipetteId = measurement?.pipetteOptions?.find(
+    (id) => selectedInstruments.includes(id)
+  ) || null;
+  const fixedVolume = chosenPipetteId
+    ? (INSTRUMENTS[chosenPipetteId]?.capacity || measurement?.defaultValue || 10)
+    : (measurement?.defaultValue || 10);
+
+  const [volume, setVolume] = useState(isFixed ? fixedVolume : 0);
   const [confirmed, setConfirmed] = useState(false);
   const [isFilling, setIsFilling] = useState(false);
 
-  // Mass measurement state (P2)
-  const defaultSample = measurement?.sampleOptions?.[0] || null;
-  const [selectedSample, setSelectedSample] = useState(defaultSample);
+  // Mass measurement state (P2) — pan starts empty; the student drags a fat
+  // onto it from the "Muestras" shelf in the AnalyticalBalance canvas.
+  const [selectedSample, setSelectedSample] = useState(null);
   const massMin = measurement?.range?.[0] || 0.850;
   const massMax = measurement?.range?.[1] || 1.150;
   const massDefault = measurement?.defaultValue || 1.000;
-  const [mass, setMass] = useState(massDefault);
+
+  // Each fat keeps its own weight — they are NOT unified. Map keyed by sampleId.
+  const [masses, setMasses] = useState(() =>
+    Object.fromEntries((measurement?.sampleOptions || []).map(id => [id, massDefault]))
+  );
+  const mass = selectedSample ? (masses[selectedSample] ?? massDefault) : massDefault;
+  const setMassForSelected = (updater) => {
+    if (!selectedSample) return;
+    setMasses(prev => {
+      const current = prev[selectedSample] ?? massDefault;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [selectedSample]: next };
+    });
+  };
 
   const fillInterval = useRef(null);
 
@@ -147,34 +169,6 @@ export default function S3_Measurement() {
         <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           {/* Left: controls */}
           <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Sample selector */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>
-                {measurement.sampleLabel || 'Selecciona la grasa a analizar:'}
-              </label>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {(measurement.sampleOptions || []).map((sId) => (
-                  <button
-                    key={sId}
-                    onClick={() => !confirmed && setSelectedSample(sId)}
-                    disabled={confirmed}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: 'var(--radius-md)',
-                      border: `2px solid ${selectedSample === sId ? 'var(--color-primary)' : '#CBD5E1'}`,
-                      background: selectedSample === sId ? '#EFF6FF' : '#F8FAFC',
-                      color: selectedSample === sId ? 'var(--color-primary)' : 'var(--color-text)',
-                      fontWeight: selectedSample === sId ? 600 : 400,
-                      cursor: confirmed ? 'default' : 'pointer',
-                      fontSize: '0.9rem',
-                    }}
-                  >
-                    {SAMPLE_LABELS[sId] || sId}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Mass readout */}
             <div style={{
               padding: '24px',
@@ -190,14 +184,29 @@ export default function S3_Measurement() {
                 fontFamily: 'var(--font-mono)',
                 fontSize: '2.4rem',
                 fontWeight: 700,
-                color: 'var(--color-primary)',
+                color: selectedSample ? 'var(--color-primary)' : '#94A3B8',
               }}>
-                {mass.toFixed(4)} g
+                {selectedSample ? `${mass.toFixed(4)} g` : '—.—— g'}
               </div>
             </div>
 
+            {/* Hint when no fat is on the pan */}
+            {!confirmed && !selectedSample && (
+              <div style={{
+                padding: '10px 14px',
+                background: '#FEF3C7',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '0.85rem',
+                color: '#92400E',
+                border: '1px solid #FDE68A',
+                textAlign: 'center',
+              }}>
+                Arrastra una grasa desde la repisa «Muestras» al plato de la balanza para poder pesar.
+              </div>
+            )}
+
             {/* Slider */}
-            {!confirmed && (
+            {!confirmed && selectedSample && (
               <div>
                 <input
                   type="range"
@@ -205,7 +214,7 @@ export default function S3_Measurement() {
                   max={massMax}
                   step={0.0001}
                   value={mass}
-                  onChange={(e) => setMass(parseFloat(e.target.value))}
+                  onChange={(e) => setMassForSelected(parseFloat(e.target.value))}
                   style={{ width: '100%' }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
@@ -216,12 +225,12 @@ export default function S3_Measurement() {
             )}
 
             {/* Fine-tune buttons */}
-            {!confirmed && (
+            {!confirmed && selectedSample && (
               <div style={{ display: 'flex', gap: '6px' }}>
                 {[-0.010, -0.001, +0.001, +0.010].map((d) => (
                   <Button
                     key={d}
-                    onClick={() => setMass(m => Math.max(massMin, Math.min(massMax, Math.round((m + d) * 10000) / 10000)))}
+                    onClick={() => setMassForSelected(m => Math.max(massMin, Math.min(massMax, Math.round((m + d) * 10000) / 10000)))}
                     variant="outline"
                     style={{ flex: 1, fontSize: '0.8rem' }}
                   >
@@ -303,7 +312,7 @@ export default function S3_Measurement() {
               width={420}
               height={400}
               onTransferComplete={handleTransferComplete}
-              pipetteVolume={measurement?.defaultValue || 10}
+              pipetteVolume={fixedVolume}
               flaskLabel={INSTRUMENTS[practiceConfig?.titration?.sampleContainer]?.name || "Matraz 50 mL"}
               sampleColor={practiceConfig?.initialFlaskState?.containerColor || '#DCE8F5'}
             />
@@ -335,7 +344,7 @@ export default function S3_Measurement() {
                   fontWeight: 700,
                   color: 'var(--color-primary)',
                 }}>
-                  {measurement.defaultValue} {measurement.unit}
+                  {fixedVolume} {measurement.unit}
                 </div>
                 <div style={{
                   fontSize: '0.85rem',
@@ -356,7 +365,8 @@ export default function S3_Measurement() {
               color: '#1D4ED8',
               border: '1px solid #BFDBFE',
             }}>
-              La pipeta volumétrica entrega exactamente {measurement.defaultValue} {measurement.unit} de muestra con precisión analítica.
+              La pipeta volumétrica {chosenPipetteId ? `de ${fixedVolume} ${measurement.unit} ` : ''}entrega
+              exactamente {fixedVolume} {measurement.unit} de muestra con precisión analítica.
             </div>
 
             {/* Continue (appears after drag-transfer completes) */}

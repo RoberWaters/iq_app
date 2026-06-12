@@ -33,8 +33,25 @@ export default function S4_Assembly() {
   const maxCapacity = practiceConfig?.measurement?.range?.[1] || 250;
   const interactiveAssembly = useAssembly(measuredValue || 100, maxCapacity);
 
-  // Sequential assembly hook (only used for P4-style)
-  const initialFlaskState = practiceConfig?.initialFlaskState || null;
+  // Sequential assembly hook (only used for P4-style).
+  // If the sample volume can vary (P3: pipette of 10/20/25 mL), scale the
+  // initial flask fill and label to the volume actually measured in S3.
+  const baseFlaskState = practiceConfig?.initialFlaskState || null;
+  const measurementCfg = practiceConfig?.measurement;
+  let initialFlaskState = baseFlaskState;
+  if (
+    baseFlaskState && measuredValue &&
+    measurementCfg?.type === 'volume' &&
+    measurementCfg?.defaultValue &&
+    measuredValue !== measurementCfg.defaultValue
+  ) {
+    const scale = measuredValue / measurementCfg.defaultValue;
+    initialFlaskState = {
+      ...baseFlaskState,
+      fillLevel: Math.min(0.8, (baseFlaskState.fillLevel || 0.2) * scale),
+      label: `${measuredValue} mL muestra`,
+    };
+  }
   const sequentialAssembly = useSequentialAssembly(steps, initialFlaskState);
 
   if (isInteractive) {
@@ -70,7 +87,6 @@ export default function S4_Assembly() {
       setAssemblyCorrect={setAssemblyCorrect}
       setCurrentStage={setCurrentStage}
       navigate={navigate}
-      initialFlaskState={initialFlaskState}
     />
   );
 }
@@ -690,10 +706,167 @@ function InteractiveAssemblyView({
 
 // ─── Sequential Assembly (P4/P2 style) ──────────────────────────────────────
 
+// Reflux timer constants (module scope → stable references for the timer effect)
+const REFLUX_DURATION_SIM = 30 * 60; // 30 min in seconds (simulated)
+const COOL_DURATION_SIM = 15 * 60;   // 15 min cooling to room temperature (simulated)
+const TIMER_SPEEDS = [1, 30, 120];   // playback multipliers (×1 = real time; ×120 ≈ fast)
+
+const REFLUX_THEME = {
+  accent: '#EA580C',
+  accentGrad: 'linear-gradient(90deg, #EA580C, #F97316)',
+  accentBg: '#FFF7ED',
+  accentBorder: '#FED7AA',
+  accentText: '#9A3412',
+};
+const COOL_THEME = {
+  accent: '#2563EB',
+  accentGrad: 'linear-gradient(90deg, #2563EB, #3B82F6)',
+  accentBg: '#EFF6FF',
+  accentBorder: '#BFDBFE',
+  accentText: '#1E40AF',
+};
+
+/**
+ * Real-time countdown timer for a process step (reflux / cooling).
+ * While `active`, sim-time advances by (real Δt × speed) each frame, so the clock
+ * ticks in real time and the chosen speed fast-forwards it.
+ */
+function useStepTimer(active, durationSim, speeds) {
+  const [elapsed, setElapsed] = useState(0);
+  const [speed, setSpeed] = useState(speeds[0]);
+  const rafRef = useRef(null);
+  const elapsedRef = useRef(0);
+  const speedRef = useRef(speeds[0]);
+
+  useEffect(() => { speedRef.current = speed; }, [speed]);
+
+  useEffect(() => {
+    if (!active) return;
+    let last = null;
+    const tick = (ts) => {
+      if (last == null) last = ts;
+      const dt = (ts - last) / 1000;
+      last = ts;
+      const next = Math.min(durationSim, elapsedRef.current + dt * speedRef.current);
+      elapsedRef.current = next;
+      setElapsed(next);
+      if (next < durationSim) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    };
+  }, [active, durationSim]);
+
+  const reset = useCallback(() => {
+    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    elapsedRef.current = 0;
+    setElapsed(0);
+    setSpeed(speeds[0]);
+  }, [speeds]);
+
+  const remaining = Math.max(0, durationSim - elapsed);
+  return {
+    elapsed,
+    speed,
+    setSpeed,
+    reset,
+    progress: active ? Math.min(1, elapsed / durationSim) : 0,
+    minLeft: Math.floor(remaining / 60),
+    secLeft: Math.floor(remaining % 60),
+    done: elapsed >= durationSim,
+  };
+}
+
+/** Timer display + speed control, shared by the reflux and cooling steps. */
+function StepTimerPanel({ timer, speeds, runningLabel, doneLabel, theme }) {
+  const { progress, minLeft, secLeft, done, speed, setSpeed } = timer;
+  return (
+    <div>
+      <div style={{
+        padding: '16px',
+        background: done ? '#F0FDF4' : theme.accentBg,
+        borderRadius: 'var(--radius-md)',
+        border: `1px solid ${done ? '#BBF7D0' : theme.accentBorder}`,
+        marginBottom: '12px',
+        textAlign: 'center',
+      }}>
+        <div style={{
+          fontSize: '0.75rem',
+          color: done ? '#166534' : theme.accentText,
+          marginBottom: '6px',
+          fontWeight: 600,
+          textTransform: 'uppercase',
+          letterSpacing: '0.05em',
+        }}>
+          {done ? doneLabel : runningLabel}
+        </div>
+        <div style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: '2rem',
+          fontWeight: 700,
+          color: done ? '#16A34A' : theme.accent,
+          lineHeight: 1,
+        }}>
+          {done ? '00:00' : `${String(minLeft).padStart(2, '0')}:${String(secLeft).padStart(2, '0')}`}
+        </div>
+        <div style={{ marginTop: '10px', height: '6px', background: '#E5E7EB', borderRadius: '3px', overflow: 'hidden' }}>
+          <div style={{
+            height: '100%',
+            width: `${progress * 100}%`,
+            background: done ? 'linear-gradient(90deg, #16A34A, #22C55E)' : theme.accentGrad,
+            borderRadius: '3px',
+            transition: 'width 0.3s ease',
+          }} />
+        </div>
+      </div>
+
+      {!done && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
+              ⏩ Velocidad
+            </span>
+            <div style={{ display: 'flex', flex: 1, border: `1px solid ${theme.accentBorder}`, borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+              {speeds.map((sp) => (
+                <button
+                  key={sp}
+                  onClick={() => setSpeed(sp)}
+                  style={{
+                    flex: 1,
+                    padding: '7px 4px',
+                    border: 'none',
+                    borderLeft: sp === speeds[0] ? 'none' : `1px solid ${theme.accentBorder}`,
+                    background: speed === sp ? theme.accentGrad : 'white',
+                    color: speed === sp ? 'white' : theme.accentText,
+                    fontWeight: speed === sp ? 700 : 500,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                    fontFamily: 'var(--font-mono)',
+                  }}
+                >
+                  {sp === 1 ? 'Tiempo real' : `×${sp}`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', textAlign: 'center', margin: '0 0 8px' }}>
+            Corre en tiempo real. Sube la velocidad para adelantarlo.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 const ACTION_LABELS = {
   cover: 'Tapar con aluminio',
   attach_condenser: 'Instalar condensador',
-  cool: 'Enfriar a temperatura ambiente',
+  cool: 'Iniciar enfriamiento (15 min)',
   reflux: 'Iniciar reflujo (30 min)',
   weigh_and_transfer: 'Transferir al matraz',
   add_reagent: 'Agregar reactivo',
@@ -724,7 +897,7 @@ function SequentialAssemblyView({
   steps, assembly, assemblyMode,
   practiceId, sessionId, completedSteps, completeStep,
   setAssemblyCorrect, setCurrentStage,
-  navigate, initialFlaskState,
+  navigate,
 }) {
   const {
     currentStepIndex, currentStep, totalSteps,
@@ -733,6 +906,7 @@ function SequentialAssemblyView({
     pendingAdvance, confirmAdvance,
     isDropStep, dropCount, isDropping, addDrop, finishDrops,
     refluxing, completeReflux,
+    cooling, completeCooling,
   } = assembly;
 
   const [showSummary, setShowSummary] = useState(false);
@@ -909,57 +1083,33 @@ function SequentialAssemblyView({
     };
   }, [autoDropping, isDropping, addDrop]);
 
-  // ── Reflux timer (30 min simulated, compressed to ~10 s real time) ──────
-  const REFLUX_DURATION_SIM = 30 * 60; // 30 min in seconds (simulated)
-  const REFLUX_DURATION_REAL = 10;     // 10 seconds real time
-  const [refluxElapsed, setRefluxElapsed] = useState(0);
-  const refluxTimerRef = useRef(null);
-  const refluxStartRef = useRef(null);
+  // ── Timed steps: reflux (30 min) and cooling (15 min) ─────────────────────
+  // Both use the same real-time countdown + speed control (see useStepTimer).
+  const refluxTimer = useStepTimer(refluxing, REFLUX_DURATION_SIM, TIMER_SPEEDS);
+  const coolTimer = useStepTimer(cooling, COOL_DURATION_SIM, TIMER_SPEEDS);
 
-  useEffect(() => {
-    if (!refluxing) {
-      if (refluxTimerRef.current) cancelAnimationFrame(refluxTimerRef.current);
-      refluxTimerRef.current = null;
-      refluxStartRef.current = null;
-      return;
-    }
-    refluxStartRef.current = null;
-    let running = true;
-    const tick = (ts) => {
-      if (!running) return;
-      if (!refluxStartRef.current) refluxStartRef.current = ts;
-      const realSec = (ts - refluxStartRef.current) / 1000;
-      const simSec = Math.min(REFLUX_DURATION_SIM, (realSec / REFLUX_DURATION_REAL) * REFLUX_DURATION_SIM);
-      setRefluxElapsed(simSec);
-      if (simSec < REFLUX_DURATION_SIM) {
-        refluxTimerRef.current = requestAnimationFrame(tick);
-      } else {
-        refluxTimerRef.current = null;
-      }
-    };
-    refluxTimerRef.current = requestAnimationFrame(tick);
-    return () => {
-      running = false;
-      if (refluxTimerRef.current) cancelAnimationFrame(refluxTimerRef.current);
-    };
-  }, [refluxing]);
-
-  const refluxProgress = refluxing ? Math.min(1, refluxElapsed / REFLUX_DURATION_SIM) : 0;
-  const refluxMinLeft = Math.max(0, Math.ceil((REFLUX_DURATION_SIM - refluxElapsed) / 60));
-  const refluxSecLeft = Math.max(0, Math.ceil((REFLUX_DURATION_SIM - refluxElapsed) % 60));
-  const refluxDone = refluxElapsed >= REFLUX_DURATION_SIM;
-
-  const handleFastForward = () => {
-    setRefluxElapsed(REFLUX_DURATION_SIM);
-  };
+  // Magnetic stirrer state for the indicator step (mirrors Practice 5's setup).
+  const [stirrerOn, setStirrerOn] = useState(false);
+  const [stirBarInFlask, setStirBarInFlask] = useState(false);
+  const [stirrerSpeed, setStirrerSpeed] = useState(3);
+  const isIndicatorStep = currentStep?.action === 'add_indicator';
 
   const handleRefluxComplete = () => {
-    setRefluxElapsed(0);
+    refluxTimer.reset();
     completeReflux();
   };
 
+  const handleCoolComplete = () => {
+    coolTimer.reset();
+    completeCooling();
+  };
+
   const handleReset = () => {
-    setRefluxElapsed(0);
+    refluxTimer.reset();
+    coolTimer.reset();
+    setStirrerOn(false);
+    setStirBarInFlask(false);
+    setStirrerSpeed(3);
     setBottleVolume(0);
     setBottleFilling(false);
     setCylinderDraining(false);
@@ -1075,10 +1225,8 @@ function SequentialAssemblyView({
                   </div>
                 )}
 
-                {/* Button-only actions (condenser/cool steps — no drag equivalent) */}
-                {(
-                  ['attach_condenser', 'cool'].includes(currentStep.action)
-                ) && !pendingAdvance && (
+                {/* Button-only action: attach condenser (no drag equivalent) */}
+                {currentStep.action === 'attach_condenser' && !pendingAdvance && (
                   <Button
                     onClick={handleExecuteStep}
                     disabled={isAnimating}
@@ -1088,97 +1236,53 @@ function SequentialAssemblyView({
                   </Button>
                 )}
 
-                {/* Reflux step — timer-driven with fast-forward */}
+                {/* Reflux step — real-time timer with speed control */}
                 {currentStep.action === 'reflux' && !pendingAdvance && (
                   <div>
-                    {!refluxing && !refluxDone && (
-                      <Button
-                        onClick={handleExecuteStep}
-                        style={{ width: '100%' }}
-                      >
+                    {!refluxing && !refluxTimer.done && (
+                      <Button onClick={handleExecuteStep} style={{ width: '100%' }}>
                         {getActionLabel(currentStep.action)}
                       </Button>
                     )}
-
                     {refluxing && (
                       <div>
-                        {/* Timer display */}
-                        <div style={{
-                          padding: '16px',
-                          background: refluxDone ? '#F0FDF4' : '#FFF7ED',
-                          borderRadius: 'var(--radius-md)',
-                          border: `1px solid ${refluxDone ? '#BBF7D0' : '#FED7AA'}`,
-                          marginBottom: '12px',
-                          textAlign: 'center',
-                        }}>
-                          <div style={{
-                            fontSize: '0.75rem',
-                            color: refluxDone ? '#166534' : '#9A3412',
-                            marginBottom: '6px',
-                            fontWeight: 600,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em',
-                          }}>
-                            {refluxDone ? 'Saponificación completa' : 'Reflujo en curso'}
-                          </div>
-                          <div style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '2rem',
-                            fontWeight: 700,
-                            color: refluxDone ? '#16A34A' : '#EA580C',
-                            lineHeight: 1,
-                          }}>
-                            {refluxDone
-                              ? '00:00'
-                              : `${String(refluxMinLeft).padStart(2, '0')}:${String(refluxSecLeft).padStart(2, '0')}`
-                            }
-                          </div>
-                          {/* Progress bar */}
-                          <div style={{
-                            marginTop: '10px',
-                            height: '6px',
-                            background: '#E5E7EB',
-                            borderRadius: '3px',
-                            overflow: 'hidden',
-                          }}>
-                            <div style={{
-                              height: '100%',
-                              width: `${refluxProgress * 100}%`,
-                              background: refluxDone
-                                ? 'linear-gradient(90deg, #16A34A, #22C55E)'
-                                : 'linear-gradient(90deg, #EA580C, #F97316)',
-                              borderRadius: '3px',
-                              transition: 'width 0.3s ease',
-                            }} />
-                          </div>
-                        </div>
-
-                        {!refluxDone && (
-                          <button
-                            onClick={handleFastForward}
-                            style={{
-                              width: '100%',
-                              padding: '8px 12px',
-                              background: 'none',
-                              border: '1px solid #CBD5E1',
-                              borderRadius: 'var(--radius-md)',
-                              fontSize: '0.85rem',
-                              color: 'var(--color-text-secondary)',
-                              cursor: 'pointer',
-                              marginBottom: '8px',
-                            }}
-                          >
-                            Avanzar tiempo (30 min)
-                          </button>
-                        )}
-
-                        {refluxDone && (
-                          <Button
-                            onClick={handleRefluxComplete}
-                            variant="success"
-                            style={{ width: '100%' }}
-                          >
+                        <StepTimerPanel
+                          timer={refluxTimer}
+                          speeds={TIMER_SPEEDS}
+                          runningLabel="Reflujo en curso"
+                          doneLabel="Saponificación completa"
+                          theme={REFLUX_THEME}
+                        />
+                        {refluxTimer.done && (
+                          <Button onClick={handleRefluxComplete} variant="success" style={{ width: '100%' }}>
                             Continuar — retirar del calor
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Cooling step — real-time timer with speed control */}
+                {currentStep.action === 'cool' && !pendingAdvance && (
+                  <div>
+                    {!cooling && !coolTimer.done && (
+                      <Button onClick={handleExecuteStep} style={{ width: '100%' }}>
+                        {getActionLabel(currentStep.action)}
+                      </Button>
+                    )}
+                    {cooling && (
+                      <div>
+                        <StepTimerPanel
+                          timer={coolTimer}
+                          speeds={TIMER_SPEEDS}
+                          runningLabel="Enfriamiento en curso"
+                          doneLabel="Enfriado a temperatura ambiente"
+                          theme={COOL_THEME}
+                        />
+                        {coolTimer.done && (
+                          <Button onClick={handleCoolComplete} variant="success" style={{ width: '100%' }}>
+                            Continuar — agregar indicador
                           </Button>
                         )}
                       </div>
@@ -1198,11 +1302,15 @@ function SequentialAssemblyView({
                         color: 'var(--color-primary)',
                       }}>
                         {dropCount}
-                        {autoDropping && (
+                        {currentStep.drops ? (
+                          <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#6B7280', marginLeft: 6 }}>
+                            / {currentStep.drops}
+                          </span>
+                        ) : autoDropping ? (
                           <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#6B7280', marginLeft: 6 }}>
                             / {autoDropTargetRef.current}
                           </span>
-                        )}
+                        ) : null}
                       </span>
                     </div>
 
@@ -1215,53 +1323,59 @@ function SequentialAssemblyView({
                       color: '#1D4ED8',
                       marginBottom: '12px',
                     }}>
-                      Haz clic sobre el frasco de indicador en el canvas o usa el gotero automático
+                      {assemblyMode === 'reflux'
+                        ? 'Aprieta el bulbo del gotero (clic en el frasco) para dejar caer gotas. Coloca la barra agitadora en el matraz y enciende el agitador magnético para mezclar.'
+                        : 'Haz clic sobre el frasco de indicador en el canvas o usa el gotero automático.'}
                     </div>
 
-                    {/* Auto-drop input */}
-                    <div style={{
-                      display: 'flex', gap: '8px', alignItems: 'center',
-                      marginBottom: '12px',
-                      padding: '10px 12px',
-                      background: '#FFFBEB',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid #FDE68A',
-                    }}>
-                      <label style={{ fontSize: '0.85rem', color: '#92400E', whiteSpace: 'nowrap' }}>
-                        Gotero automático:
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="50"
-                        value={autoDropTarget}
-                        onChange={(e) => setAutoDropTarget(e.target.value)}
-                        disabled={autoDropping || isDropping}
-                        placeholder="N°"
-                        style={{
-                          width: '60px', padding: '4px 8px',
-                          border: '1px solid #D1D5DB', borderRadius: '6px',
-                          fontFamily: 'var(--font-mono)', fontSize: '0.9rem',
-                          textAlign: 'center',
-                        }}
-                      />
-                      <Button
-                        onClick={startAutoDrop}
-                        disabled={autoDropping || isDropping || !autoDropTarget || parseInt(autoDropTarget, 10) < 1}
-                        variant="primary"
-                        style={{ fontSize: '0.8rem', padding: '4px 12px' }}
-                      >
-                        Agregar
-                      </Button>
-                    </div>
+                    {/* Auto-drop input — hidden for the reflux indicator step (manual dropper only) */}
+                    {assemblyMode !== 'reflux' && (
+                      <div style={{
+                        display: 'flex', gap: '8px', alignItems: 'center',
+                        marginBottom: '12px',
+                        padding: '10px 12px',
+                        background: '#FFFBEB',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid #FDE68A',
+                      }}>
+                        <label style={{ fontSize: '0.85rem', color: '#92400E', whiteSpace: 'nowrap' }}>
+                          Gotero automático:
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="50"
+                          value={autoDropTarget}
+                          onChange={(e) => setAutoDropTarget(e.target.value)}
+                          disabled={autoDropping || isDropping}
+                          placeholder="N°"
+                          style={{
+                            width: '60px', padding: '4px 8px',
+                            border: '1px solid #D1D5DB', borderRadius: '6px',
+                            fontFamily: 'var(--font-mono)', fontSize: '0.9rem',
+                            textAlign: 'center',
+                          }}
+                        />
+                        <Button
+                          onClick={startAutoDrop}
+                          disabled={autoDropping || isDropping || !autoDropTarget || parseInt(autoDropTarget, 10) < 1}
+                          variant="primary"
+                          style={{ fontSize: '0.8rem', padding: '4px 12px' }}
+                        >
+                          Agregar
+                        </Button>
+                      </div>
+                    )}
 
                     <Button
                       onClick={finishDrops}
-                      disabled={dropCount < 1 || isDropping || autoDropping}
+                      disabled={dropCount < (currentStep.drops || 1) || isDropping || autoDropping}
                       variant="success"
                       style={{ width: '100%' }}
                     >
-                      Listo — {dropCount} {dropCount === 1 ? 'gota' : 'gotas'}
+                      {currentStep.drops && dropCount < currentStep.drops
+                        ? `Agrega ${currentStep.drops - dropCount} gota${currentStep.drops - dropCount === 1 ? '' : 's'} más`
+                        : `Listo — ${dropCount} ${dropCount === 1 ? 'gota' : 'gotas'}`}
                     </Button>
                   </div>
                 )}
@@ -1463,6 +1577,27 @@ function SequentialAssemblyView({
               existingPrecipitate={flaskState?.precipitate || null}
               foilCovered={flaskState?.foilCovered || false}
             />
+          ) : assemblyMode === 'reflux' && isIndicatorStep ? (
+            // Indicator step (phenolphthalein): magnetic stirrer + dropper, like Practice 5.
+            <AssemblyBench
+              width={500}
+              height={520}
+              currentStep={4}
+              isAnimating={isDropping}
+              erlenmeyerColor={flaskState?.containerColor || '#ECE2A8'}
+              erlenmeyerFill={flaskState?.fillLevel || 0.10}
+              dropColor="#E25C9C"
+              dropperLabel="Fenolft."
+              onAddDrop={addDrop}
+              stirrerOn={stirrerOn}
+              stirBarInFlask={stirBarInFlask}
+              stirrerSpeed={stirrerSpeed}
+              onToggleStirrer={() => setStirrerOn((o) => !o)}
+              onPlaceBar={() => setStirBarInFlask(true)}
+              onRemoveBar={() => setStirBarInFlask(false)}
+              onSpeedUp={() => setStirrerSpeed((s) => Math.min(5, s + 1))}
+              onSpeedDown={() => setStirrerSpeed((s) => Math.max(1, s - 1))}
+            />
           ) : assemblyMode === 'reflux' ? (
             <RefluxBench
               width={500}
@@ -1472,12 +1607,14 @@ function SequentialAssemblyView({
               currentAction={currentStep?.action || ''}
               currentStepIndex={currentStepIndex}
               completed={completed}
+              pendingAdvance={pendingAdvance}
               onExecuteStep={handleExecuteStep}
               isDropStep={isDropStep}
               isDropping={isDropping}
               onAddDrop={addDrop}
               dropColor="#E91E8C"
-              refluxProgress={refluxProgress}
+              refluxProgress={refluxTimer.progress}
+              coolProgress={coolTimer.progress}
             />
           ) : (
             <SequentialAssemblyBench

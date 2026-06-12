@@ -13,23 +13,35 @@ PRACTICE_3 = {
     "comingSoon": False,
 
     # ── Stage 2: Materials ───────────────────────────────────────────────────
-    "requiredInstruments": ["PIP-V10", "MAT-050", "BUR-050"],
+    # The student must pick exactly ONE volumetric pipette (10, 20 or 25 mL);
+    # the chosen pipette fixes the sample volume measured in Stage 3.
+    "requiredInstruments": ["MAT-050", "BUR-050"],
+    "instrumentAlternatives": [
+        {
+            "id": "pipeta_volumetrica",
+            "label": "Pipeta volumétrica (elige UNA: 10, 20 o 25 mL)",
+            "options": ["PIP-V10", "PIP-V20", "PIP-V25"],
+        },
+    ],
     "requiredReagents": ["AGNO3-001M", "IND-K2CRO4"],
     "requiredSample": "SOL-SAL-1",
 
-    "distractorInstruments": ["PIP-V25", "ERL-250", "PRO-250", "PAP-ALU"],
+    "distractorInstruments": ["PIP-V02", "ERL-250", "PRO-250", "PAP-ALU"],
     "distractorReagents": ["AGNO3-010M", "KSCN-008M", "IND-ALUMFE", "EDTA-001M"],
 
-    # ── Stage 3: Measurement — fixed 10 mL pipette ──────────────────────────
+    # ── Stage 3: Measurement — volumetric pipette chosen in Stage 2 ─────────
+    # fixedValue: the pipette delivers exactly its nominal volume; the volume
+    # depends on which pipette (10/20/25 mL) the student selected in Stage 2.
     "measurement": {
         "type": "volume",
         "instrument": "PIP-V10",
+        "pipetteOptions": ["PIP-V10", "PIP-V20", "PIP-V25"],
         "defaultValue": 10,
         "fixedValue": True,
-        "range": [10, 10],
+        "range": [10, 25],
         "unit": "mL",
         "label": "Volumen de muestra (pipeta volumétrica)",
-        "instruction": "Tomar exactamente 10 mL de la solución salina con la pipeta volumétrica de 10 mL y transferir al matraz.",
+        "instruction": "Tomar la muestra de solución salina con la pipeta volumétrica seleccionada (10, 20 o 25 mL) y transferir al matraz.",
     },
 
     # ── Stage 4: Assembly — 1 step: add K₂CrO₄ indicator ────────────────────
@@ -51,9 +63,10 @@ PRACTICE_3 = {
             "amount": 4,
             "unit": "gotas",
             "criticalNote": "El K₂CrO₄ actúa como indicador: al agotarse los Cl⁻, el exceso de Ag⁺ precipita como Ag₂CrO₄ (rojo ladrillo), marcando el punto final.",
+            # fillLevel omitted on purpose: the flask keeps the level set by the
+            # sample volume pipetted in S3 (10/20/25 mL) — 4 drops don't change it.
             "visualAfter": {
                 "containerColor": "#FFE066",
-                "fillLevel": 0.21,
                 "label": "Listo para titular — amarillo",
             },
         },
@@ -79,8 +92,10 @@ PRACTICE_3 = {
         "referenceValue": 10,
         "proportionality": "direct",
 
-        # Flask fill level during titration (sample + indicator ≈ 11 mL in 50 mL flask)
+        # Flask fill level during titration (sample + indicator in 50 mL flask).
+        # Keyed by the sample volume pipetted in S3 (10/20/25 mL pipette).
         "flaskFillLevel": 0.54,
+        "flaskFillLevelByVolume": {"10": 0.54, "20": 0.68, "25": 0.74},
 
         "colorTransitions": [
             {"progress": 0.00, "color": "#FFE066", "description": "Amarillo — indicador K₂CrO₄"},

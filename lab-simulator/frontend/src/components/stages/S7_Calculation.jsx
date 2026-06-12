@@ -46,29 +46,33 @@ export default function S7_Calculation() {
   const [interpretation, setInterpretation] = useState(null);
   const calc = practiceConfig?.calculation;
 
-  const handleSubmit = async (studentResult) => {
+  const handleSubmit = async (studentResult, inputs = null) => {
     try {
-      const resp = await api.validateCalculation(sessionId, studentResult);
+      const resp = await api.validateCalculation(sessionId, studentResult, inputs);
       setResult(resp);
       setCalculationResults(studentResult, resp.correct_result, resp.percent_error);
 
-      if (calc?.interpretation?.ranges) {
+      // Only show the interpretation when the calculation is actually correct
+      // (right result AND the inputs match the values used in the practice).
+      if (resp.is_within_tolerance && calc?.interpretation?.ranges) {
         const range = calc.interpretation.ranges.find(
           (r) => resp.correct_result >= r.min && resp.correct_result < r.max
         );
         setInterpretation(range || null);
+      } else {
+        setInterpretation(null);
       }
     } catch (e) {
       console.error('Error validating calculation:', e);
     }
   };
 
-  const handleAutoCalculate = () => {
+  const handleAutoCalculate = (inputs = null) => {
     if (!calc || recordedVolume == null || measuredValue == null) return;
     const autoCalc = formulaMap[practiceId];
     if (!autoCalc) return;
     const autoResult = autoCalc(recordedVolume, measuredValue);
-    handleSubmit(Math.round(autoResult * 100) / 100);
+    handleSubmit(Math.round(autoResult * 100) / 100, inputs);
   };
 
   const handleNext = () => {

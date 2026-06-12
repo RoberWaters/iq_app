@@ -8,8 +8,12 @@ import '../../styles/stages.css';
 
 export default function S9_Evaluation() {
   const navigate = useNavigate();
-  const { sessionId, report, setReport, reset } = useSimulatorStore();
+  const {
+    sessionId, report, setReport, reset,
+    practiceId, practiceConfig, setPractice, setSessionId, setCurrentStage,
+  } = useSimulatorStore();
   const [loading, setLoading] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     if (sessionId && !report) {
@@ -26,9 +30,40 @@ export default function S9_Evaluation() {
     }
   }, [sessionId, report, setReport]);
 
-  const handleRetry = () => {
-    reset();
-    navigate('/');
+  const handleRetry = async () => {
+    // No practice loaded — fall back to the menu.
+    if (!practiceId) {
+      reset();
+      navigate('/');
+      return;
+    }
+    setRetrying(true);
+    try {
+      // Re-use the same student/section metadata so the new run still records a grade.
+      let meta = {};
+      if (sessionId) {
+        try {
+          const prev = await api.getSession(sessionId);
+          meta = {
+            student_name: prev.student_name || null,
+            student_id: prev.student_id || null,
+            student_code: prev.student_code != null ? String(prev.student_code) : null,
+            section_id: prev.section_id || null,
+            section_code: prev.section_code || null,
+          };
+        } catch { /* ignore — start a bare session */ }
+      }
+
+      const config = practiceConfig || await api.getPractice(practiceId);
+      setPractice(practiceId, config); // resets run state (selections, scores, report); keeps the practice
+      const session = await api.createSession({ practice_id: practiceId, ...meta });
+      setSessionId(session.id);
+      setCurrentStage(2);
+      navigate(`/practice/${practiceId}/stage/2`);
+    } catch (e) {
+      console.error('Error al repetir la practica:', e);
+      setRetrying(false);
+    }
   };
 
   const handleHome = () => {
@@ -49,10 +84,10 @@ export default function S9_Evaluation() {
         {report && <ReportCard report={report} />}
 
         <div style={{ display: 'flex', gap: '12px', marginTop: '24px', justifyContent: 'center' }}>
-          <Button onClick={handleRetry} variant="outline">
-            Repetir práctica
+          <Button onClick={handleRetry} variant="outline" disabled={retrying}>
+            {retrying ? 'Reiniciando…' : 'Repetir práctica'}
           </Button>
-          <Button onClick={handleHome}>
+          <Button onClick={handleHome} disabled={retrying}>
             Volver al menú
           </Button>
         </div>

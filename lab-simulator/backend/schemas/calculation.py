@@ -1,11 +1,13 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Dict, List
 
 
 class CalculationValidateRequest(BaseModel):
     session_id: str
     student_result: float
     formula_used: Optional[str] = None
+    # Values the student typed for each formula variable (symbol → value).
+    inputs: Optional[Dict[str, float]] = None
 
 
 class CalculationValidateResponse(BaseModel):
@@ -16,6 +18,7 @@ class CalculationValidateResponse(BaseModel):
     is_within_tolerance: bool
     tolerance: float
     feedback: str
+    input_mismatch: List[str] = []
 
 
 class ExpectedVolumeRequest(BaseModel):

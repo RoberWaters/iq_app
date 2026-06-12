@@ -15,7 +15,7 @@ import { interpolateColorHSL } from '../../utils/colorInterpolation';
 
 export default function LabBench({ width = 500, height = 650 }) {
   const { volumeAdded, maxBuretteVolume, currentColor, isDropping, progress } = useTitration();
-  const { practiceConfig } = useSimulatorStore();
+  const { practiceConfig, measuredValue } = useSimulatorStore();
   const {
     stirrerOn, stirrerSpeed, stirBarInFlask,
     setStirBarInFlask, toggleStirrer, setStirrerSpeed,
@@ -26,7 +26,12 @@ export default function LabBench({ width = 500, height = 650 }) {
   // Configurable colors from practice config
   const buretteLiquidColor = titrationConfig.titrantColor || '#C8D8E8';
   const dropColor = titrationConfig.dropColor || '#F0F0F0';
-  const flaskFillLevel = titrationConfig.flaskFillLevel || 0.44;
+  // Per-sample-volume fill levels (P3: pipette of 10/20/25 mL fills the
+  // 50 mL flask to different heights); falls back to the static level.
+  const fillByVolume = titrationConfig.flaskFillLevelByVolume;
+  const flaskFillLevel = (fillByVolume && measuredValue != null && fillByVolume[String(Math.round(measuredValue))])
+    || titrationConfig.flaskFillLevel
+    || 0.44;
 
   // ── Localized vs uniform color mechanic with progressive mixing ─────────
   const isStirring = stirrerOn && stirBarInFlask;

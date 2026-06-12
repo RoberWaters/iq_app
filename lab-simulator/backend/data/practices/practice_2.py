@@ -13,7 +13,7 @@ PRACTICE_2 = {
     "comingSoon": False,
 
     # Stage 2: Materials
-    "requiredInstruments": ["BAL-001", "MAT-250", "BUR-050", "COND-AHL"],
+    "requiredInstruments": ["BAL-001", "MAT-250", "PIP-V25", "BUR-050", "COND-AHL"],
     "requiredReagents": ["KOH-050M", "HCL-050M", "IND-FENOL"],
     "requiredSample": None,   # sample is chosen by student in S3 (G1/G2/G3)
 
@@ -26,7 +26,7 @@ PRACTICE_2 = {
     "measurement": {
         "type": "mass",
         "instrument": "BAL-001",
-        "defaultValue": 1.000,
+        "defaultValue": 0.9500,  # starts below 1 g so the student must add mass to reach ~1 g
         "fixedValue": False,
         "range": [0.850, 1.150],   # g
         "unit": "g",
@@ -46,7 +46,9 @@ PRACTICE_2 = {
             "description": "Transferir la grasa pesada al matraz de 250 mL",
             "visualAfter": {
                 "fillLevel": 0.01,
-                "containerColor": "#FFFDE0",
+                # Aqua tint = colour the KOH solution takes as it rises in S4 step 2
+                # (negligible fill here, but it sets the colour the pour animates into).
+                "containerColor": "#C2DCF0",
                 "label": "Grasa en matraz",
                 "condenserOn": False,
             },
@@ -62,7 +64,7 @@ PRACTICE_2 = {
             "criticalNote": "El KOH se agrega en exceso. Todo el KOH que NO reaccione con la grasa será valorado con HCl en la etapa de titulación.",
             "visualAfter": {
                 "fillLevel": 0.10,
-                "containerColor": "#F4F8F4",
+                "containerColor": "#C2DCF0",
                 "label": "Grasa + KOH 0.50 M",
                 "condenserOn": False,
             },
@@ -76,7 +78,7 @@ PRACTICE_2 = {
             "criticalNote": "El condensador evita la pérdida de disolvente por evaporación durante el calentamiento y devuelve los vapores condensados al matraz.",
             "visualAfter": {
                 "fillLevel": 0.10,
-                "containerColor": "#F4F8F4",
+                "containerColor": "#C2DCF0",
                 "label": "Condensador instalado",
                 "condenserOn": True,
             },
@@ -89,7 +91,7 @@ PRACTICE_2 = {
             "criticalNote": "El reflujo permite que el KOH saponifique completamente los ésteres de la grasa. El tiempo es crítico para la reacción completa.",
             "visualAfter": {
                 "fillLevel": 0.10,
-                "containerColor": "#FFFCE8",
+                "containerColor": "#E6D98F",  # saponified pale yellow (matches reflux blend)
                 "label": "Saponificación completa",
                 "condenserOn": True,
             },
@@ -101,7 +103,7 @@ PRACTICE_2 = {
             "description": "Retirar el calor y dejar enfriar a temperatura ambiente",
             "visualAfter": {
                 "fillLevel": 0.10,
-                "containerColor": "#F0F8F0",
+                "containerColor": "#ECE2A8",  # cooled saponified solution (slightly lighter)
                 "label": "Matraz frío",
                 "condenserOn": False,
             },
@@ -110,11 +112,12 @@ PRACTICE_2 = {
             "order": 6,
             "id": "agregar_indicador",
             "action": "add_indicator",
-            "description": "Agregar unas gotas de fenolftaleína como indicador ácido-base",
+            "description": "Agregar 3 gotas de fenolftaleína como indicador ácido-base",
             "reagent": "IND-FENOL",
+            "drops": 3,  # fixed number of indicator drops; colour reaches target at drop 3
             "visualAfter": {
                 "fillLevel": 0.10,
-                "containerColor": "#E91E8C",
+                "containerColor": "#E25C9C",  # softened fuchsia (matches titration start)
                 "label": "Listo para titular — fucsia",
                 "condenserOn": False,
             },
@@ -157,7 +160,7 @@ PRACTICE_2 = {
         "flaskFillLevel": 0.18,
 
         "colorTransitions": [
-            {"progress": 0.00, "color": "#E91E8C", "description": "Fucsia intenso — KOH en exceso"},
+            {"progress": 0.00, "color": "#E25C9C", "description": "Fucsia — KOH en exceso"},
             {"progress": 0.20, "color": "#EC407A", "description": "Fucsia"},
             {"progress": 0.40, "color": "#EF5E8C", "description": "Fucsia claro"},
             {"progress": 0.60, "color": "#F48FB1", "description": "Rosa pálido"},

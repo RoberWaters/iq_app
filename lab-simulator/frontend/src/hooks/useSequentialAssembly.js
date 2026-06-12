@@ -58,14 +58,18 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
   const [dropCount, setDropCount] = useState(0);
   const [isDropping, setIsDropping] = useState(false); // brief per-drop animation flag
 
-  // Reflux timer state
+  // Reflux / cooling timer state (both are timer-driven steps)
   const [refluxing, setRefluxing] = useState(false);
+  const [cooling, setCooling] = useState(false);
 
   // Flask visual state — evolves step by step from visualAfter configs
   const [flaskState, setFlaskState] = useState(startFlask);
 
   const animTimeout = useRef(null);
   const rafRef = useRef(null);
+  // Base flask colour captured on the first indicator drop, so the tint blends
+  // base → target absolutely (reaching the full colour at the expected drop count).
+  const dropBaseColorRef = useRef(null);
 
   const currentStep = assemblySteps[currentStepIndex] || null;
   const totalSteps = assemblySteps.length;
@@ -156,11 +160,10 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     }
     const action = step.action;
 
-    // Instant-ish actions (no pour animation): cover, attach_condenser, cool
+    // Instant-ish actions (no pour animation): cover, attach_condenser
     const instantActions = {
       cover: 600,
       attach_condenser: 1000,
-      cool: 1200,
     };
     if (action in instantActions) {
       setIsAnimating(true);
@@ -177,6 +180,13 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     if (action === 'reflux') {
       setIsAnimating(true);
       setRefluxing(true);
+      return;
+    }
+
+    // Cool: timer-driven step like reflux. Runs until completeCooling() is called.
+    if (action === 'cool') {
+      setIsAnimating(true);
+      setCooling(true);
       return;
     }
 
@@ -207,26 +217,47 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     markPending(currentStepIndex + 1);
   }, [refluxing, currentStepIndex, assemblySteps, applyVisualAfter, markPending]);
 
+  // Complete the cooling step: apply visualAfter, stop cooling, wait for "Continuar".
+  const completeCooling = useCallback(() => {
+    if (!cooling) return;
+
+    const step = assemblySteps[currentStepIndex];
+    if (!step) return;
+
+    applyVisualAfter(step.visualAfter);
+    setCooling(false);
+    setIsAnimating(false);
+
+    markPending(currentStepIndex + 1);
+  }, [cooling, currentStepIndex, assemblySteps, applyVisualAfter, markPending]);
+
   // Add a single drop (for add_indicator steps).
   // Triggers a brief isDropping flag (400 ms) used by the canvas for the drop animation.
   // Also progressively tints the liquid color toward the visualAfter target color.
   const addDrop = useCallback(() => {
     if (isAnimating || isDropping || !isDropStep) return;
 
+    const step = assemblySteps[currentStepIndex];
+    // Enforce the fixed number of drops when the step defines one.
+    if (step?.drops && dropCount >= step.drops) return;
+
     setIsDropping(true);
     const newCount = dropCount + 1;
     setDropCount(newCount);
 
-    // Progressive color tint: interpolate containerColor toward visualAfter target
-    const step = assemblySteps[currentStepIndex];
+    // Progressive color tint: blend from the pre-indicator base colour toward the
+    // target, reaching the full target at the expected (fixed) drop count. Blending
+    // absolutely from a fixed base — not compounding from the previous tint — means
+    // finishDrops applies the same colour the drops already reached, with no jump.
     const targetColor = step?.visualAfter?.containerColor;
     if (targetColor) {
-      // Expected total drops (from step config, default 20)
-      const totalExpected = step.amount ? Math.round(step.amount * 20) : 20;
-      const fraction = Math.min(1, newCount / totalExpected);
+      const expectedDrops = step.drops || (step.amount ? Math.round(step.amount * 20) : 20);
+      const fraction = Math.min(1, newCount / expectedDrops);
       setFlaskState(prev => {
-        const from = prev.containerColor || '#F8F8E8';
-        const blended = blendHexColors(from, targetColor, Math.min(0.7, fraction));
+        if (dropBaseColorRef.current === null) {
+          dropBaseColorRef.current = prev.containerColor || '#F8F8E8';
+        }
+        const blended = blendHexColors(dropBaseColorRef.current, targetColor, fraction);
         return { ...prev, containerColor: blended };
       });
     }
@@ -246,6 +277,7 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
 
     applyVisualAfter(step.visualAfter);
     setDropCount(0);
+    dropBaseColorRef.current = null;
 
     markPending(currentStepIndex + 1);
   }, [isDropping, isDropStep, dropCount, currentStepIndex, assemblySteps, applyVisualAfter, markPending]);
@@ -260,6 +292,7 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     animTimeout.current = null;
     rafRef.current = null;
+    dropBaseColorRef.current = null;
     setCurrentStepIndex(0);
     setIsAnimating(false);
     setCompleted(false);
@@ -267,6 +300,7 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     setDropCount(0);
     setIsDropping(false);
     setRefluxing(false);
+    setCooling(false);
     setFlaskState(startFlaskRef.current);
   }, []);
 
@@ -292,5 +326,8 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     // Reflux timer
     refluxing,
     completeReflux,
+    // Cooling timer
+    cooling,
+    completeCooling,
   };
 }

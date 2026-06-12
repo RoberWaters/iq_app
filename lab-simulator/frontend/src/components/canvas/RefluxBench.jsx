@@ -31,6 +31,16 @@ function setCursor(e, cursor) {
 function easeInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
 function sub(p, start, end) { return Math.max(0, Math.min(1, (p - start) / (end - start))); }
 
+// Linear hex blend (RGB) — used to tint the solution as it saponifies during reflux.
+function blendHex(h1, h2, t) {
+  const p = (h) => { const c = h.replace('#', ''); return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)]; };
+  const [r1, g1, b1] = p(h1);
+  const [r2, g2, b2] = p(h2);
+  const k = Math.max(0, Math.min(1, t));
+  const m = (a, b) => Math.round(a + (b - a) * k).toString(16).padStart(2, '0');
+  return `#${m(r1, r2)}${m(g1, g2)}${m(b1, b2)}`;
+}
+
 // Per-step vessel configs for P2 assembly
 const STEP_CONFIGS = [
   // Step 0: Fat sample — small dish
@@ -44,16 +54,16 @@ const STEP_CONFIGS = [
     baseY: 320,
     hint: 'Arrastra la grasa al matraz →',
   },
-  // Step 1: KOH bottle
+  // Step 1: 25 mL volumetric pipette of KOH (drawn vertically; tip at local 0,0)
   {
-    vesselType: 'bottle',
-    label: 'KOH 0.50 M — 25 mL',
-    pourColor: '#F4F8F4',
-    tiltAngle: 100,
-    vesselH: 88,
-    baseX: 120,
-    baseY: 290,
-    hint: 'Arrastra el frasco de KOH al matraz →',
+    vesselType: 'pipette',
+    label: 'Pipeta vol. 25 mL — KOH 0.50 M',
+    pourColor: '#C2DCF0', // visible aqua tint so the drain + stream read clearly
+    tiltAngle: 0,
+    vesselH: 150,
+    baseX: 108,
+    baseY: 235,
+    hint: 'Arrastra la pipeta de KOH al matraz →',
   },
   // Steps 2–4: no vessel (button-only)
   { vesselType: 'none', label: '', pourColor: null, tiltAngle: 0, vesselH: 0, baseX: 0, baseY: 0, hint: '' },
@@ -86,12 +96,14 @@ export default function RefluxBench({
   currentAction = '',
   currentStepIndex = 0,
   completed = false,
+  pendingAdvance = false,
   onExecuteStep,
   isDropStep = false,
   isDropping = false,
   onAddDrop,
   dropColor = '#E91E8C',
   refluxProgress = 0,
+  coolProgress = 0,
 }) {
   const {
     fillLevel = 0,
@@ -104,8 +116,11 @@ export default function RefluxBench({
   const masterRaf = useRef(null);
 
   const isRefluxing = currentAction === 'reflux' && isAnimating;
+  const isCooling = currentAction === 'cool' && isAnimating;
   const isInstallingCondenser = currentAction === 'attach_condenser' && isAnimating;
   const needsAnimation = isRefluxing || isInstallingCondenser;
+  // Temperature readout during cooling: ~65 °C (just off reflux) → 24 °C (room temp).
+  const coolTemp = Math.round(65 - 41 * coolProgress);
 
   useEffect(() => {
     if (!needsAnimation) {
@@ -161,11 +176,14 @@ export default function RefluxBench({
   const flaskX = width / 2;
   const flaskY = height * 0.52;
   const flaskCY = flaskY + 80;
+  const flaskBottomY = flaskY + 160; // Erlenmeyer neck (40) + body (120) — interior floor
 
-  // Condenser geometry
+  // Condenser geometry — the lower stopper must sit IN the flask neck (it was
+  // floating ~50 px above the mouth). Anchor the bottom to the neck and keep
+  // the original condenser length.
   const condenserX = flaskX;
-  const condenserTopY = flaskY - 195;
-  const condenserBottomY = flaskY - 50;
+  const condenserBottomY = flaskY + 8;            // lower stopper inside the flask neck
+  const condenserTopY = condenserBottomY - 145;   // preserve original length (145)
   const condenserH = condenserBottomY - condenserTopY;
 
   // Show condenser: either permanently on, or during installation animation
@@ -187,6 +205,12 @@ export default function RefluxBench({
 
   // ── Reflux animation parameters ─────────────────────────────────────────
   const t = animTime;
+
+  // Reflux intensity grows with elapsed progress and drives bubble/wobble strength.
+  // MUST be declared before the particle arrays below (they reference it) — otherwise
+  // it is accessed in its temporal-dead-zone and the canvas crashes when reflux starts.
+  const refluxIntensity = isRefluxing ? 0.5 + refluxProgress * 0.5 : 0;
+  const liquidWobble = isRefluxing ? Math.sin(t * 3) * 0.008 * refluxIntensity : 0;
 
   // Bubbles: 6 persistent bubbles at staggered phases
   const NUM_BUBBLES = 6;
@@ -256,10 +280,6 @@ export default function RefluxBench({
   const flameFlicker = isRefluxing ? Math.sin(t * 8) * 0.08 + Math.sin(t * 13) * 0.04 : 0;
   const burnerBaseY = flaskY + 148;
   const burnerX = flaskX;
-
-  // Liquid surface wobble during reflux — intensity grows with refluxProgress
-  const refluxIntensity = isRefluxing ? 0.5 + refluxProgress * 0.5 : 0;
-  const liquidWobble = isRefluxing ? Math.sin(t * 3) * 0.008 * refluxIntensity : 0;
 
   // Status label
   let statusText = '';
@@ -363,32 +383,161 @@ export default function RefluxBench({
 
   if (isAnimating && isPourAction) {
     const p = pourAnimProgress;
-    const slideIn   = easeInOut(sub(p, 0.00, 0.18));
-    const tiltUp    = easeInOut(sub(p, 0.18, 0.32));
-    const tiltDown  = easeInOut(sub(p, 0.72, 0.84));
-    const slideBack = easeInOut(sub(p, 0.84, 1.00));
 
-    const moveFrac = slideIn * (1 - slideBack);
-    const tiltFrac = tiltUp * (1 - tiltDown);
+    if (currentStepIndex === 1) {
+      // Volumetric pipette: stays vertical, slides above the flask so its tip
+      // (local 0,0) sits exactly at the mouth, drains, then lifts away.
+      const slideIn   = easeInOut(sub(p, 0.00, 0.22));
+      const slideBack = easeInOut(sub(p, 0.86, 1.00));
+      const moveFrac  = slideIn * (1 - slideBack);
+      const targetX = flaskX;
+      const targetY = flaskY - 2; // tip aligns with the flask mouth (el pico del matraz)
+      vesselX = stepCfg.baseX + (targetX - stepCfg.baseX) * moveFrac;
+      vesselY = stepCfg.baseY + (targetY - stepCfg.baseY) * moveFrac;
+      vesselRotation = 0;
+    } else {
+      const slideIn   = easeInOut(sub(p, 0.00, 0.18));
+      const tiltUp    = easeInOut(sub(p, 0.18, 0.32));
+      const tiltDown  = easeInOut(sub(p, 0.72, 0.84));
+      const slideBack = easeInOut(sub(p, 0.84, 1.00));
 
-    const maxTiltRad = stepCfg.tiltAngle * Math.PI / 180;
-    const spoutGoalX = flaskX - 25;
-    const targetX = spoutGoalX - stepCfg.vesselH * Math.sin(maxTiltRad);
-    const targetY = stepCfg.baseY - 8;
+      const moveFrac = slideIn * (1 - slideBack);
+      const tiltFrac = tiltUp * (1 - tiltDown);
 
-    vesselX = stepCfg.baseX + (targetX - stepCfg.baseX) * moveFrac;
-    vesselY = stepCfg.baseY + (targetY - stepCfg.baseY) * moveFrac;
-    vesselRotation = stepCfg.tiltAngle * tiltFrac;
-    liquidAlpha = Math.max(0.18, 0.62 - tiltFrac * 0.38);
+      const maxTiltRad = stepCfg.tiltAngle * Math.PI / 180;
+      const spoutGoalX = flaskX - 25;
+      let targetX = spoutGoalX - stepCfg.vesselH * Math.sin(maxTiltRad);
+      let targetY = stepCfg.baseY - 8;
+      // The fat dish is a short vessel; the generic low target leaves it below
+      // the flask neck. Lift it up to the mouth so the fat drops in at the rim.
+      if (currentStepIndex === 0) {
+        targetX = flaskX - 30;
+        targetY = flaskY + 2;
+      }
+
+      vesselX = stepCfg.baseX + (targetX - stepCfg.baseX) * moveFrac;
+      vesselY = stepCfg.baseY + (targetY - stepCfg.baseY) * moveFrac;
+      vesselRotation = stepCfg.tiltAngle * tiltFrac;
+      liquidAlpha = Math.max(0.18, 0.62 - tiltFrac * 0.38);
+    }
   }
 
-  // Spout position after tilt (for PourAnimation)
-  const tiltRad = vesselRotation * Math.PI / 180;
-  const spoutX = vesselX + stepCfg.vesselH * Math.sin(tiltRad);
-  const spoutY = vesselY - stepCfg.vesselH * Math.cos(tiltRad);
+  // Stream source + landing depth. The pipette drains straight down from its
+  // tip; tilting vessels (dish/bottle) pour from the computed spout.
+  let spoutX, spoutY, pourToY;
+  if (currentStepIndex === 1) {
+    spoutX = vesselX;
+    spoutY = vesselY + 2;
+    pourToY = flaskY + 26; // stream passes through the mouth into the flask
+  } else {
+    const tiltRad = vesselRotation * Math.PI / 180;
+    spoutX = vesselX + stepCfg.vesselH * Math.sin(tiltRad);
+    spoutY = vesselY - stepCfg.vesselH * Math.cos(tiltRad);
+    pourToY = flaskY + 6;
+  }
 
-  const isPouringStream = isPourAction && isAnimating &&
-    pourAnimProgress > 0.34 && pourAnimProgress < 0.70;
+  // Liquid stream is only for actual liquids (KOH). The fat (step 0) is a
+  // solid — it gets a falling-clump animation instead, not a liquid pour.
+  const isFatStep = currentStepIndex === 0;
+  const isPipetteStep = currentStepIndex === 1;
+  const isPouringStream = isPourAction && isAnimating && !isFatStep && (
+    isPipetteStep
+      ? (pourAnimProgress > 0.30 && pourAnimProgress < 0.84)
+      : (pourAnimProgress > 0.34 && pourAnimProgress < 0.70)
+  );
+
+  // ── KOH volumetric pipette: liquid drains from the bulb toward the tip ────
+  // Like the fat, fillLevel hitting the step-1 target (0.10) closes the gap
+  // before pendingAdvance so the pipette doesn't refill while waiting.
+  const kohTransferred = isPipetteStep && (pendingAdvance || fillLevel >= 0.095);
+  let kohDrain = 0; // 0 = full pipette, 1 = empty
+  if (isPipetteStep) {
+    if (kohTransferred) kohDrain = 1;
+    else if (isAnimating && isPourAction) kohDrain = sub(pourAnimProgress, 0.30, 0.82);
+  }
+  // Interior half-width of the pipette at a given local y (tip at 0, body up).
+  const pipetteHalfWidth = (y) => {
+    const ay = -y;
+    if (ay <= 14) return 1.8;          // tip taper
+    if (ay <= 44) return 3.2;          // lower stem
+    if (ay <= 92) { const tt = (ay - 44) / 48; return 3.2 + Math.sin(tt * Math.PI) * 6.3; } // bulb
+    return 3.2;                        // upper stem
+  };
+  const PIP_FULL_TOP = -90;
+  const PIP_EMPTY_TOP = -12;
+  const kohLiqTopY = PIP_FULL_TOP + (PIP_EMPTY_TOP - PIP_FULL_TOP) * kohDrain;
+  const kohLiquidPts = [];
+  {
+    const bottomY = -3;
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const yy = bottomY + (kohLiqTopY - bottomY) * (i / steps);
+      kohLiquidPts.push(pipetteHalfWidth(yy), yy);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const yy = bottomY + (kohLiqTopY - bottomY) * (i / steps);
+      kohLiquidPts.push(-pipetteHalfWidth(yy), yy);
+    }
+  }
+  const kohLiquidOpacity = 0.82 * (1 - sub(kohDrain, 0.86, 1.0));
+  const kohMeniscusHW = pipetteHalfWidth(kohLiqTopY);
+
+  // The fat is considered transferred once the pour animation finishes. The hook
+  // sets fillLevel to the step-0 target (0.01) exactly when the animation ends, so
+  // it closes the ~100 ms gap before pendingAdvance flips true (which would
+  // otherwise flash the fat back onto the paper). After step 0 it's always true.
+  const fatTransferred =
+    (currentStepIndex === 0 && (pendingAdvance || fillLevel >= 0.009)) ||
+    currentStepIndex >= 1;
+
+  // How much fat is still sitting on the weighing paper (1 = full, 0 = emptied).
+  // Empties as the dish tips; stays empty after transfer (must NOT pop back).
+  let fatInDish = 0;
+  if (isFatStep && !fatTransferred) {
+    fatInDish = (isAnimating && isPourAction)
+      ? 1 - sub(pourAnimProgress, 0.36, 0.74)
+      : 1;
+  }
+
+  // How much fat is resting at the bottom of the flask (1 = visible lump, 0 = none).
+  // The fat stays a solid lump through KOH addition + condenser; it only goes into
+  // solution during the reflux (saponification), so it fades as the reflux runs and
+  // is gone afterwards (cooled / indicator steps).
+  let fatInFlask = 0;
+  if (isFatStep && isAnimating && isPourAction) {
+    fatInFlask = sub(pourAnimProgress, 0.5, 0.92);     // grows as the clumps land
+  } else if (fatTransferred) {
+    if (currentStepIndex <= 2) {
+      fatInFlask = 1;                                    // rests through KOH + condenser
+    } else if (currentStepIndex === 3) {
+      // Reflux saponifies the fat: full before it starts, fades while it runs,
+      // gone once finished (pendingAdvance).
+      fatInFlask = pendingAdvance ? 0 : (isRefluxing ? 1 - refluxProgress : 1);
+    }
+    // steps 4–5 (cooled / indicator): fully saponified → fatInFlask stays 0
+  }
+
+  // ── Solid fat clumps falling from the dish into the flask (step 0) ────────
+  // Fixed-count array (opacity-toggled) to respect react-konva node rules.
+  const FAT_CLUMP_COUNT = 3;
+  const fatClumps = Array.from({ length: FAT_CLUMP_COUNT }, (_, i) => {
+    let x = flaskX, y = flaskY, opacity = 0, rotation = 0, scale = 1;
+    if (isFatStep && isAnimating && isPourAction) {
+      const local = sub(pourAnimProgress, 0.40, 0.80);
+      const ph = local - i * 0.16;
+      if (ph > 0 && ph < 1) {
+        const fall = Math.pow(ph, 1.7); // accelerating drop (gravity)
+        const srcX = vesselX + 6;
+        const srcY = vesselY - 6;
+        x = srcX + (flaskX - srcX) * ph + Math.sin(i * 2.1) * 3;
+        y = srcY + (flaskY + 16 - srcY) * fall;
+        opacity = Math.sin(ph * Math.PI) * 0.95;
+        rotation = ph * 160 + i * 50;
+        scale = 1 - ph * 0.22;
+      }
+    }
+    return { x, y, opacity, rotation, scale };
+  });
 
   // Whether a vessel should be visible
   const showVessel = stepCfg.vesselType !== 'none';
@@ -396,6 +545,12 @@ export default function RefluxBench({
 
   // Effective fill level with wobble during reflux
   const effectiveFill = fillLevel + liquidWobble;
+
+  // Solution tints from the aqua KOH toward a saponified pale yellow as reflux runs.
+  const SAPONIFIED_COLOR = '#E6D98F';
+  const liquidColor = isRefluxing
+    ? blendHex(containerColor, SAPONIFIED_COLOR, refluxProgress * 0.9)
+    : containerColor;
 
   return (
     <Stage width={width} height={height}>
@@ -481,9 +636,33 @@ export default function RefluxBench({
         <Erlenmeyer
           x={flaskX}
           y={flaskY}
-          liquidColor={containerColor}
+          liquidColor={liquidColor}
           fillLevel={effectiveFill}
         />
+
+        {/* ── Transferred fat resting at the bottom of the flask ─────────── */}
+        <Group x={flaskX} y={flaskBottomY} opacity={fatInFlask} listening={false}>
+          {/* Fat mound */}
+          <Line
+            points={[-23, -1, -18, -8, -8, -12, 2, -13, 12, -11, 20, -5, 23, -1]}
+            closed fill="#EAD98A" stroke="#C8B060" strokeWidth={0.8}
+          />
+          {/* Glossy highlight */}
+          <Line
+            points={[-8, -8, 0, -11, 7, -9]}
+            closed fill="#FFF6D0" opacity={0.5}
+          />
+        </Group>
+
+        {/* ── Temperature readout during cooling (opacity-toggled) ───────── */}
+        <Group x={26} y={flaskCY - 26} opacity={isCooling ? 1 : 0} listening={false}>
+          <Rect x={0} y={0} width={96} height={54}
+            fill="#EFF6FF" stroke="#BFDBFE" strokeWidth={1} cornerRadius={8} />
+          <Text x={0} y={9} text="Temperatura" width={96} align="center"
+            fontSize={9} fill="#1E40AF" fontFamily="IBM Plex Sans" />
+          <Text x={0} y={20} text={`${coolTemp} °C`} width={96} align="center"
+            fontSize={22} fontStyle="bold" fill="#2563EB" fontFamily="IBM Plex Mono" />
+        </Group>
 
         {/* ── Vapor wisps from flask mouth into condenser ──────────────── */}
         {vapors.map((v, i) => (
@@ -674,7 +853,7 @@ export default function RefluxBench({
           <Text
             x={condenserX - 75}
             y={condenserTopY + condenserH * 0.5 - 5}
-            text="Condensador\nde Allihn"
+            text={"Condensador\nde Ahlin"}
             fontSize={8.5} fill="#5D6D7E"
             fontFamily="IBM Plex Sans"
             opacity={0.7}
@@ -733,17 +912,27 @@ export default function RefluxBench({
                 points={[-24, 0, -20, -12, 0, -16, 20, -12, 24, 0]}
                 closed fill="#F0F0F0" stroke="#A0A8B0" strokeWidth={1.2}
               />
-              {/* Fat sample (yellowish blob inside dish) */}
-              <Line
-                points={[-14, -2, -10, -12, 0, -14, 10, -12, 14, -2]}
-                closed fill="#F5E6A0" opacity={liquidAlpha + 0.2}
-              />
-              {/* Fat surface highlight */}
-              <Line
-                points={[-6, -8, 0, -12, 6, -8]}
-                stroke="#FFFDE0" strokeWidth={1.5} opacity={0.5}
-                lineCap="round"
-              />
+              {/* Fat on the paper — empties out (shrinks, slides to the rim,
+                  fades) as the dish tips and the clumps fall into the flask. */}
+              <Group
+                x={(1 - fatInDish) * 6}
+                y={(1 - fatInDish) * -2}
+                scaleX={0.5 + fatInDish * 0.5}
+                scaleY={0.5 + fatInDish * 0.5}
+                opacity={fatInDish}
+              >
+                {/* Fat sample (yellowish blob inside dish) */}
+                <Line
+                  points={[-14, -2, -10, -12, 0, -14, 10, -12, 14, -2]}
+                  closed fill="#F5E6A0"
+                />
+                {/* Fat surface highlight */}
+                <Line
+                  points={[-6, -8, 0, -12, 6, -8]}
+                  stroke="#FFFDE0" strokeWidth={1.5} opacity={0.5}
+                  lineCap="round"
+                />
+              </Group>
               {/* Label */}
               <Text x={-20} y={6} text="Grasa" fontSize={8}
                 fill="#78350F" fontFamily="IBM Plex Mono" width={40} align="center" />
@@ -752,36 +941,56 @@ export default function RefluxBench({
                 fill="rgba(0,0,0,0.001)" />
             </Group>
 
-            {/* ─── Step 1: KOH reagent bottle (draggable) ──────────────── */}
+            {/* ─── Step 1: 25 mL volumetric KOH pipette (draggable) ─────── */}
+            {/* Drawn vertically: tip at local (0,0), body extends upward. */}
             <Group
               opacity={currentStepIndex === 1 ? 1 : 0}
               listening={currentStepIndex === 1}
             >
-              {/* Body */}
-              <Rect x={-14} y={-88} width={28} height={58}
-                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1.5}
-                cornerRadius={[2, 2, 4, 4]} />
-              {/* Liquid (colorless KOH) */}
-              <Rect x={-12} y={-63} width={24} height={34}
-                fill="#F4F8F4" opacity={liquidAlpha}
-                cornerRadius={[0, 0, 3, 3]} />
+              {/* ── Glass body (pale tint behind the liquid) ── */}
+              {/* Upper stem */}
+              <Rect x={-3.4} y={-150} width={6.8} height={60}
+                fill="#EAF4FB" opacity={0.55} stroke="#8BA8B8" strokeWidth={1.2}
+                cornerRadius={[3, 3, 0, 0]} />
+              {/* Bulb */}
+              <Line
+                points={[
+                  -3.4, -90, -8, -82, -10.5, -68, -9, -54, -3.2, -44,
+                  3.2, -44, 9, -54, 10.5, -68, 8, -82, 3.4, -90,
+                ]}
+                closed fill="#EAF4FB" opacity={0.55} stroke="#8BA8B8" strokeWidth={1.2}
+                lineJoin="round"
+              />
+              {/* Lower stem */}
+              <Rect x={-3.2} y={-44} width={6.4} height={30}
+                fill="#EAF4FB" opacity={0.55} stroke="#8BA8B8" strokeWidth={1.2} />
+              {/* Tip taper */}
+              <Line points={[-3.2, -14, 3.2, -14, 0, 0]} closed
+                fill="#EAF4FB" opacity={0.6} stroke="#8BA8B8" strokeWidth={1}
+                lineJoin="round" />
+
+              {/* ── KOH liquid inside (drains from the bulb toward the tip) ── */}
+              <Line points={kohLiquidPts} closed
+                fill={stepCfg.pourColor} opacity={kohLiquidOpacity} />
+              {/* Meniscus — the moving surface that shows the liquid being spent */}
+              <Line
+                points={[-kohMeniscusHW, kohLiqTopY, kohMeniscusHW, kohLiqTopY]}
+                stroke="#6E97B8" strokeWidth={1.2} opacity={kohLiquidOpacity}
+                lineCap="round"
+              />
+
+              {/* ── Details on top of the liquid ── */}
+              {/* Calibration ring (single graduation mark of a volumetric pipette) */}
+              <Line points={[-3.4, -118, 3.4, -118]} stroke="#5A6F82" strokeWidth={0.8} />
               {/* Glass highlight */}
-              <Rect x={-11} y={-86} width={2.5} height={54}
-                fill="white" opacity={0.22} cornerRadius={1} />
-              {/* Label stripe */}
-              <Rect x={-12} y={-78} width={24} height={16}
-                fill="#E0F2FE" opacity={0.8} />
-              <Text x={-11} y={-76} text="KOH" fontSize={8}
-                fill="#1D4ED8" fontFamily="IBM Plex Mono" width={22} align="center" />
-              {/* Neck */}
-              <Rect x={-5} y={-32} width={10} height={21}
-                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
-              {/* Metal cap */}
-              <Rect x={-7} y={-33} width={14} height={8}
-                fill="#A0A8B0" stroke="#808890" strokeWidth={1}
-                cornerRadius={2} />
+              <Rect x={-2} y={-147} width={1.6} height={54}
+                fill="white" opacity={0.3} cornerRadius={1} />
+              {/* Volume label beside the bulb */}
+              <Text x={-32} y={-72} text="25 mL" fontSize={8} fill="#1D4ED8"
+                fontFamily="IBM Plex Mono" width={26} align="right" />
+
               {/* Hit area */}
-              <Rect x={-18} y={-95} width={36} height={95}
+              <Rect x={-13} y={-152} width={26} height={156}
                 fill="rgba(0,0,0,0.001)" />
             </Group>
 
@@ -829,10 +1038,33 @@ export default function RefluxBench({
           fromX={spoutX}
           fromY={spoutY}
           toX={flaskX}
-          toY={flaskY + 6}
+          toY={pourToY}
           isPouring={isPouringStream}
           color={stepCfg.pourColor || '#C0D0DA'}
         />
+
+        {/* ── Solid fat clumps dropping into the flask (step 0) ──────────── */}
+        {fatClumps.map((c, i) => (
+          <Group
+            key={`fat-clump-${i}`}
+            x={c.x} y={c.y}
+            rotation={c.rotation}
+            scaleX={c.scale} scaleY={c.scale}
+            opacity={c.opacity}
+            listening={false}
+          >
+            {/* Irregular fat blob */}
+            <Line
+              points={[-5, -3, -2, -5, 3, -4, 5, 0, 3, 4, -2, 5, -5, 2]}
+              closed fill="#EAD98A" stroke="#C8B060" strokeWidth={0.6}
+            />
+            {/* Glossy highlight */}
+            <Line
+              points={[-2, -2, 1, -3.5, 2.5, -1]}
+              closed fill="#FFF6D0" opacity={0.55}
+            />
+          </Group>
+        ))}
 
         {/* ── Drop animation: dropper tip → flask mouth (drop mode) ────── */}
         <DropAnimation

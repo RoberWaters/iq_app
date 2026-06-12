@@ -4,9 +4,9 @@ import useTitration from '../../hooks/useTitration';
 export default function TitrationControls({ onRecord }) {
   const {
     volumeAdded, currentColor, maxBuretteVolume,
-    handleDrop, startStream, stopStream,
+    handleDrop, handleFine, startStream, stopStream,
     isDropping,
-    dropVolume, streamVolume,
+    fineVolume, dropVolume, streamVolume,
   } = useTitration();
 
   return (
@@ -20,10 +20,15 @@ export default function TitrationControls({ onRecord }) {
       }}>
         <h3 style={{ fontSize: '1rem', marginBottom: '16px' }}>Controles de Bureta</h3>
 
-        <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+          <Button onClick={handleFine} variant="outline" style={{ flex: 1 }}>
+            Gota fina ({fineVolume.toFixed(2)} mL)
+          </Button>
           <Button onClick={handleDrop} variant="outline" style={{ flex: 1 }}>
             Gota ({dropVolume.toFixed(2)} mL)
           </Button>
+        </div>
+        <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
           <Button
             onMouseDown={startStream}
             onMouseUp={stopStream}

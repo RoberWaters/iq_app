@@ -25,6 +25,13 @@ export default function CalculationForm({ variables, onSubmit, onAutoCalculate, 
   const requiredVars = (variables || []).filter((v) => v.source !== 'constant');
   const requiredFilled = requiredVars.every((v) => values[v.symbol]?.trim() !== '' && values[v.symbol] != null);
 
+  // Numeric inputs (symbol → number) sent for backend validation of the entered values.
+  const numericInputs = Object.fromEntries(
+    Object.entries(values)
+      .filter(([, v]) => v != null && String(v).trim() !== '' && !isNaN(parseFloat(v)))
+      .map(([k, v]) => [k, parseFloat(v)])
+  );
+
   return (
     <div>
       <h3 style={{ fontSize: '1.1rem', marginBottom: '16px' }}>Variables de la fórmula</h3>
@@ -107,14 +114,14 @@ export default function CalculationForm({ variables, onSubmit, onAutoCalculate, 
 
       <div style={{ display: 'flex', gap: '10px' }}>
         <Button
-          onClick={() => onSubmit(parseFloat(studentResult))}
+          onClick={() => onSubmit(parseFloat(studentResult), numericInputs)}
           disabled={!requiredFilled || !studentResult}
           style={{ flex: 1 }}
         >
           Verificar cálculo
         </Button>
         <Button
-          onClick={onAutoCalculate}
+          onClick={() => onAutoCalculate(numericInputs)}
           disabled={!requiredFilled}
           variant="outline"
         >
@@ -133,10 +140,27 @@ export default function CalculationForm({ variables, onSubmit, onAutoCalculate, 
           <div style={{ fontWeight: 600, marginBottom: '8px', color: result.is_within_tolerance ? 'var(--color-success)' : 'var(--color-error)' }}>
             {result.is_within_tolerance ? 'Correcto' : 'Incorrecto'}
           </div>
+
+          {/* Entered values don't match the practice values → explain which fields */}
+          {result.input_mismatch && result.input_mismatch.length > 0 && (
+            <div style={{
+              fontSize: '0.85rem',
+              color: 'var(--color-error)',
+              marginBottom: '8px',
+              fontWeight: 500,
+            }}>
+              Los valores ingresados en {result.input_mismatch.join(', ')} no coinciden con los
+              que usaste en la práctica (la lectura de bureta y la masa que registraste).
+              Aunque la fórmula esté bien aplicada, el resultado es incorrecto.
+            </div>
+          )}
+
           <div style={{ fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div>Resultado correcto: <strong>{result.correct_result}</strong></div>
             <div>Tu resultado: <strong>{result.student_result}</strong></div>
-            <div>Error: <strong>{result.percent_error}%</strong></div>
+            {!(result.input_mismatch && result.input_mismatch.length > 0) && (
+              <div>Error: <strong>{result.percent_error}%</strong></div>
+            )}
           </div>
         </div>
       )}

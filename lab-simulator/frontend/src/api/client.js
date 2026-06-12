@@ -85,10 +85,10 @@ export const updateTitration = (sessionId, recordedVolume) =>
     body: JSON.stringify({ recorded_volume: recordedVolume }),
   });
 
-export const validateCalculation = (sessionId, studentResult, formulaUsed = null) =>
+export const validateCalculation = (sessionId, studentResult, inputs = null, formulaUsed = null) =>
   request('/calculations/validate', {
     method: 'POST',
-    body: JSON.stringify({ session_id: sessionId, student_result: studentResult, formula_used: formulaUsed }),
+    body: JSON.stringify({ session_id: sessionId, student_result: studentResult, inputs, formula_used: formulaUsed }),
   });
 
 export const getExpectedVolume = (practiceId, measuredValue, sampleId = null) =>

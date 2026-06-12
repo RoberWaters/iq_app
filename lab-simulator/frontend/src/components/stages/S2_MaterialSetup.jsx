@@ -38,11 +38,20 @@ export default function S2_MaterialSetup() {
   const [benchItems, setBenchItems] = useState([]);
   const benchWidthRef = useRef(700);
 
-  // Build available items (correct + distractors, shuffled once)
+  // Alternative groups: the student picks exactly ONE option per group
+  // (e.g. P3: one volumetric pipette of 10, 20 or 25 mL).
+  const alternativeGroups = practiceConfig?.instrumentAlternatives || [];
+
+  // Build available items (correct + alternatives + distractors, shuffled once)
   const allInstruments = useMemo(() => {
     if (!practiceConfig) return [];
     const all = { ...INSTRUMENTS, ...DISTRACTORS };
-    const ids = [...(practiceConfig.requiredInstruments || []), ...(practiceConfig.distractorInstruments || [])];
+    const altIds = (practiceConfig.instrumentAlternatives || []).flatMap((g) => g.options || []);
+    const ids = [
+      ...(practiceConfig.requiredInstruments || []),
+      ...altIds,
+      ...(practiceConfig.distractorInstruments || []),
+    ];
     return ids
       .map((id) => ({ id, ...all[id] }))
       .filter((i) => i.name)
@@ -58,7 +67,9 @@ export default function S2_MaterialSetup() {
       .sort(() => Math.random() - 0.5);
   }, [practiceConfig]);
 
-  const totalRequired = (practiceConfig?.requiredInstruments?.length || 0) + (practiceConfig?.requiredReagents?.length || 0);
+  const totalRequired = (practiceConfig?.requiredInstruments?.length || 0)
+    + alternativeGroups.length
+    + (practiceConfig?.requiredReagents?.length || 0);
   const totalSelected = selectedInstruments.length + selectedReagents.length;
 
   // Resolve item info for the bench
@@ -150,6 +161,17 @@ export default function S2_MaterialSetup() {
           Arrastra los instrumentos y reactivos desde el estante hacia la mesa de trabajo.
           {' '}{totalSelected} de {totalRequired} materiales seleccionados.
         </p>
+        {alternativeGroups.length > 0 && (
+          <div style={{
+            marginTop: '8px', padding: '8px 14px',
+            background: '#EFF6FF', borderRadius: 'var(--radius-md)',
+            border: '1px solid #BFDBFE', fontSize: '0.85rem', color: '#1D4ED8',
+          }}>
+            {alternativeGroups.map((g) => (
+              <p key={g.id || g.label} style={{ margin: '2px 0' }}>{g.label}</p>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="s2-lab-layout">

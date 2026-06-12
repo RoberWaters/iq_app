@@ -57,6 +57,20 @@ async def get_practice_materials(practice_id: int):
         if inst:
             distractor_instruments.append({"id": iid, **inst})
 
+    # Alternative groups (student picks exactly one option per group)
+    alternative_groups = []
+    for group in practice.get("instrumentAlternatives", []):
+        options = []
+        for iid in group.get("options", []):
+            inst = all_instruments.get(iid)
+            if inst:
+                options.append({"id": iid, **inst})
+        alternative_groups.append({
+            "id": group.get("id"),
+            "label": group.get("label"),
+            "options": options,
+        })
+
     # Build full reagent details
     correct_reagents = []
     for rid in practice.get("requiredReagents", []):
@@ -82,6 +96,7 @@ async def get_practice_materials(practice_id: int):
         "instruments": correct_instruments,
         "reagents": correct_reagents,
         "sample": sample,
+        "instrumentAlternatives": alternative_groups,
         "distractorInstruments": distractor_instruments,
         "distractorReagents": distractor_reagents,
     }

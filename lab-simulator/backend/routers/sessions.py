@@ -4,7 +4,7 @@ from typing import Literal
 import data.practices  # noqa: F401
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from data.registry import get_practice
@@ -194,15 +194,31 @@ async def update_materials(session_id: str, body: MaterialsUpdate, db: AsyncSess
     selected_inst = set(body.instruments)
     selected_reag = set(body.reagents)
 
-    inst_correct = selected_inst == required_inst
+    # Alternative groups: the student must select exactly ONE instrument from
+    # each group (e.g. P3: one volumetric pipette of 10, 20 or 25 mL).
+    alt_errors = []
+    alt_selected = set()
+    for group in practice.get("instrumentAlternatives", []):
+        options = set(group.get("options", []))
+        chosen = selected_inst & options
+        alt_selected |= chosen
+        if len(chosen) == 0:
+            alt_errors.append(f"Falta seleccionar: {group.get('label', 'una alternativa')}")
+        elif len(chosen) > 1:
+            alt_errors.append(
+                f"Selecciona solo UNA opción de: {group.get('label', 'la alternativa')} "
+                f"(elegiste {len(chosen)})"
+            )
+
+    inst_correct = (selected_inst - alt_selected) == required_inst and not alt_errors
     reag_correct = selected_reag == required_reag
     session.materials_correct = inst_correct and reag_correct
     await db.flush()
 
-    errors = []
+    errors = list(alt_errors)
     if not inst_correct:
         missing_inst = required_inst - selected_inst
-        extra_inst = selected_inst - required_inst
+        extra_inst = selected_inst - required_inst - alt_selected
         if missing_inst:
             errors.append(f"Faltan instrumentos: {', '.join(missing_inst)}")
         if extra_inst:
@@ -237,6 +253,21 @@ async def get_report(session_id: str, db: AsyncSession = Depends(get_db)):
 
     report = generate_report(session, practice)
 
+    # Only persist the score / grade when the session is actually complete (the
+    # student ran the titration AND submitted the calculation). This prevents a
+    # premature or out-of-order /report request from locking in a wrong 0 — and
+    # from overwriting the grade the teacher sees.
+    session_complete = (
+        session.recorded_volume is not None
+        and session.student_calculation is not None
+    )
+    report["finalized"] = session_complete
+
+    if not session_complete:
+        return report
+
+    # Replace any previous results for this session (idempotent re-grading).
+    await db.execute(delete(PracticeResult).where(PracticeResult.session_id == session_id))
     for criterion in report["criteria"]:
         db.add(
             PracticeResult(

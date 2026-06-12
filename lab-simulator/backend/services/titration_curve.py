@@ -79,6 +79,84 @@ def _annotate_error(ax, recorded_vol, v_eq, y_pos, y_tip):
     )
 
 
+# ── Practice 3 ────────────────────────────────────────────────────────────────
+
+def _curve_p3(recorded_vol: float, expected_vol: float, measured_value: float,
+              fmt: str = 'svg') -> bytes:
+    """
+    Argentometric direct titration (Mohr).
+    pCl = –log[Cl⁻]  vs.  V(AgNO₃) in mL.
+    Ksp(AgCl) = 1.8 × 10⁻¹⁰
+
+    Before eq.:  [Cl⁻] = (n_Cl – M_Ag·V) / (V0 + V)
+    At     eq.:  [Cl⁻] = √Ksp
+    After  eq.:  [Ag⁺] = (M_Ag·V – n_Cl) / (V0 + V);  [Cl⁻] = Ksp / [Ag⁺]
+    """
+    M_Ag     = 0.010          # mol/L
+    Ksp_AgCl = 1.8e-10
+    V0       = (measured_value or 10.0) + 0.2   # mL sample + indicator drops
+
+    V_eq = expected_vol if expected_vol > 0 else 1e-6
+    n_Cl = V_eq * M_Ag        # mmol of Cl⁻ in the sample
+
+    V  = np.linspace(0.02, V_eq * 1.65, 3000)
+    Vt = V0 + V
+
+    before = V < V_eq
+    after  = ~before
+
+    Cl = np.empty_like(V)
+    # Before equivalence: residual chloride (floor at solubility of AgCl)
+    Cl_pre = (n_Cl - M_Ag * V[before]) / Vt[before]
+    Cl[before] = np.maximum(Cl_pre, np.sqrt(Ksp_AgCl))
+    # After equivalence: chloride limited by Ksp under excess Ag⁺
+    Ag_post = np.maximum((M_Ag * V[after] - n_Cl) / Vt[after], np.sqrt(Ksp_AgCl))
+    Cl[after] = Ksp_AgCl / Ag_post
+
+    pCl = -np.log10(np.maximum(Cl, 1e-15))
+    pCl = np.clip(pCl, 0, 10)
+
+    # ── Plot ──────────────────────────────────────────────────────────────────
+    plt.rcParams.update(_STYLE)
+    fig, ax = plt.subplots(figsize=(8.5, 5))
+
+    ax.plot(V, pCl, color='#2563EB', lw=2.2, zorder=3, label='Curva teórica')
+
+    tol = 0.5
+    ax.axvspan(V_eq - tol, V_eq + tol,
+               alpha=0.13, color='#16A34A', zorder=1,
+               label=f'Tolerancia ±{tol} mL')
+    ax.axvline(V_eq, color='#16A34A', lw=1.6, ls='-', zorder=4,
+               label=f'Punto de equivalencia  {V_eq:.2f} mL')
+    ax.axvline(recorded_vol, color='#DC2626', lw=1.6, ls='--', zorder=4,
+               label=f'Lectura del estudiante  {recorded_vol:.2f} mL')
+
+    # Equivalence point marker: [Cl⁻] = √Ksp → pCl ≈ 4.87
+    pCl_eq = -np.log10(np.sqrt(Ksp_AgCl))
+    ax.plot(V_eq, pCl_eq, 'o', color='#16A34A',
+            ms=8, zorder=5, markeredgecolor='white', markeredgewidth=1)
+
+    _annotate_error(ax, recorded_vol, V_eq, y_pos=8.6, y_tip=7.0)
+
+    ax.set_xlabel(r'$V_{\mathrm{AgNO_3}}\ /\ \mathrm{mL}$', labelpad=6)
+    ax.set_ylabel(r'$\mathrm{p}[\mathrm{Cl}^{-}]$', labelpad=6)
+    ax.set_title(
+        f'Curva de Titulación — Argentometría (Método de Mohr)'
+        f'  ($V_{{\\mathrm{{muestra}}}}$ = {measured_value:.0f} mL)\n'
+        r'$\mathrm{Ag}^{+}\ +\ \mathrm{Cl}^{-}\ \longrightarrow\ \mathrm{AgCl}{\downarrow}$',
+        pad=10,
+    )
+    ax.set_xlim(0, V_eq * 1.65)
+    ax.set_ylim(0, 10)
+    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator(4))
+    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(4))
+    ax.tick_params(which='minor', length=2, color='#94A3B8')
+    ax.legend(loc='upper left', framealpha=0.95)
+
+    plt.tight_layout()
+    return _fig_to_bytes(fig, fmt)
+
+
 # ── Practice 4 ────────────────────────────────────────────────────────────────
 
 def _curve_p4(recorded_vol: float, expected_vol: float, fmt: str = 'svg') -> bytes:
@@ -247,6 +325,82 @@ def _curve_p5(recorded_vol: float, measured_value: float, fmt: str = 'svg') -> b
     return _fig_to_bytes(fig, fmt)
 
 
+# ── Practice 2 ────────────────────────────────────────────────────────────────
+
+def _curve_p2(recorded_vol: float, expected_vol: float, fmt: str = 'svg') -> bytes:
+    """
+    Saponification index — back-titration of the excess KOH with HCl 0.50 M.
+    pH vs V(HCl). Strong base (excess KOH) neutralised by a strong acid (HCl).
+
+    n(OH⁻ excess) = V_eq × M_HCl  (the HCl needed to neutralise the leftover KOH).
+    Before eq.:  [OH⁻] = (n_OH − M_HCl·V) / (V0 + V) ;  pH = 14 − pOH
+    After  eq.:  [H⁺]  = (M_HCl·V − n_OH) / (V0 + V) ;  pH = −log[H⁺]
+    At eq. (strong acid + strong base): pH ≈ 7.
+    """
+    M_HCl = 0.50          # mol/L
+    Kw    = 1.0e-14
+    V0    = 50.0          # mL — alcoholic KOH + dissolved soap (approx. flask volume)
+
+    V_eq = expected_vol if expected_vol > 0 else 1e-6
+    n_OH = V_eq * M_HCl   # mmol of excess KOH
+
+    V  = np.linspace(0.02, V_eq * 1.8, 3000)
+    Vt = V0 + V
+
+    before = V < V_eq
+    after  = ~before
+
+    H = np.empty_like(V)
+    OH_pre = np.maximum((n_OH - M_HCl * V[before]) / Vt[before], 1e-14)
+    H[before] = Kw / OH_pre
+    H[after] = np.maximum((M_HCl * V[after] - n_OH) / Vt[after], 1e-14)
+
+    pH = -np.log10(np.maximum(H, 1e-14))
+    pH = np.clip(pH, 0, 14)
+
+    # ── Plot ──────────────────────────────────────────────────────────────────
+    plt.rcParams.update(_STYLE)
+    fig, ax = plt.subplots(figsize=(8.5, 5))
+
+    ax.plot(V, pH, color='#2563EB', lw=2.2, zorder=3, label='Curva teórica')
+
+    tol = 0.5
+    ax.axvspan(V_eq - tol, V_eq + tol,
+               alpha=0.13, color='#16A34A', zorder=1,
+               label=f'Tolerancia ±{tol} mL')
+    ax.axvline(V_eq, color='#16A34A', lw=1.6, ls='-', zorder=4,
+               label=f'Punto de equivalencia  {V_eq:.2f} mL')
+    ax.axvline(recorded_vol, color='#DC2626', lw=1.6, ls='--', zorder=4,
+               label=f'Lectura del estudiante  {recorded_vol:.2f} mL')
+
+    # Phenolphthalein endpoint reference (~pH 8.3, where the fuchsia disappears)
+    ax.axhline(8.3, color='#EC407A', lw=1.2, ls=':', zorder=2,
+               label='Viraje fenolftaleína (pH ≈ 8.3)')
+
+    # Equivalence point marker (strong acid–strong base → pH 7)
+    ax.plot(V_eq, 7.0, 'o', color='#16A34A',
+            ms=8, zorder=5, markeredgecolor='white', markeredgewidth=1)
+
+    _annotate_error(ax, recorded_vol, V_eq, y_pos=12.4, y_tip=9.2)
+
+    ax.set_xlabel(r'$V_{\mathrm{HCl}}\ /\ \mathrm{mL}$', labelpad=6)
+    ax.set_ylabel(r'$\mathrm{pH}$', labelpad=6)
+    ax.set_title(
+        'Curva de Titulación — Índice de Saponificación\n'
+        r'$\mathrm{KOH}_{\mathrm{(exc)}}\ +\ \mathrm{HCl}\ \longrightarrow\ \mathrm{KCl}\ +\ \mathrm{H_2O}$',
+        pad=10,
+    )
+    ax.set_xlim(0, V_eq * 1.8)
+    ax.set_ylim(0, 14)
+    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator(4))
+    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(4))
+    ax.tick_params(which='minor', length=2, color='#94A3B8')
+    ax.legend(loc='upper right', framealpha=0.95)
+
+    plt.tight_layout()
+    return _fig_to_bytes(fig, fmt)
+
+
 # ── Public API ─────────────────────────────────────────────────────────────────
 
 def generate_titration_curve(practice_id: int, session_data: dict, fmt: str = 'svg') -> bytes:
@@ -260,6 +414,10 @@ def generate_titration_curve(practice_id: int, session_data: dict, fmt: str = 's
     expected_vol   = session_data.get('expected_volume') or 0.0
     measured_value = session_data.get('measured_value') or 100.0
 
+    if practice_id == 2:
+        return _curve_p2(recorded_vol, expected_vol, fmt)
+    if practice_id == 3:
+        return _curve_p3(recorded_vol, expected_vol, measured_value, fmt)
     if practice_id == 4:
         return _curve_p4(recorded_vol, expected_vol, fmt)
     if practice_id == 5:

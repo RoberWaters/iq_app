@@ -22,8 +22,14 @@ def calculate_expected_volume(practice_config, measured_value, sample_id=None):
     return base_volume
 
 
-def validate_student_calculation(practice_id, recorded_volume, measured_value, student_result):
-    """Validate student's calculation against the correct result using THEIR recorded volume."""
+def validate_student_calculation(practice_id, recorded_volume, measured_value, student_result, inputs=None):
+    """Validate student's calculation against the correct result using THEIR recorded volume.
+
+    `inputs` (optional) maps formula variable symbols → the values the student typed in
+    the calculation form. Measured/titration variables must match the values actually
+    used in the practice (the recorded burette reading and weighed mass); otherwise the
+    result is marked wrong even if the arithmetic is internally consistent.
+    """
     practice = get_practice(practice_id)
     if practice is None:
         raise ValueError(f"Practice {practice_id} not found")
@@ -74,7 +80,39 @@ def validate_student_calculation(practice_id, recorded_volume, measured_value, s
 
     is_within = percent_error <= tolerance
 
-    if is_within:
+    # Validate that the student entered the values actually used in the practice.
+    # Each measured/titration variable must match the recorded reading / weighed mass.
+    input_mismatch = []
+    if inputs:
+        for var in calc.get("variables", []):
+            source = var.get("source")
+            if source == "titration_result":
+                expected_input = recorded_volume
+            elif source == "measurement":
+                expected_input = measured_value
+            else:
+                continue
+            if expected_input is None:
+                continue
+            raw = inputs.get(var["symbol"])
+            try:
+                entered = float(raw)
+            except (TypeError, ValueError):
+                entered = None
+            # Small tolerance for display rounding (0.5%, min 0.01).
+            tol = max(0.01, abs(expected_input) * 0.005)
+            if entered is None or abs(entered - expected_input) > tol:
+                input_mismatch.append(var["name"])
+
+    if input_mismatch:
+        is_within = False
+        percent_error = 999.0  # force the calculation criterion to score 0
+        feedback = (
+            "Los valores ingresados no coinciden con los usados en la práctica: "
+            + ", ".join(input_mismatch)
+            + ". Debes usar la lectura de bureta y la masa que registraste."
+        )
+    elif is_within:
         feedback = f"Correcto. Tu resultado ({student_result:.2f}) está dentro del {tolerance}% de tolerancia. Error: {percent_error:.2f}%."
     else:
         feedback = f"Tu resultado ({student_result:.2f}) difiere del valor esperado ({reference_for_grading:.2f}) con un error de {percent_error:.2f}%."
@@ -87,4 +125,5 @@ def validate_student_calculation(practice_id, recorded_volume, measured_value, s
         "is_within_tolerance": is_within,
         "tolerance": tolerance,
         "feedback": feedback,
+        "input_mismatch": input_mismatch,
     }

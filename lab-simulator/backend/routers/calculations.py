@@ -35,6 +35,7 @@ async def validate_calculation(body: CalculationValidateRequest, db: AsyncSessio
             recorded_volume=session.recorded_volume,
             measured_value=session.measured_value,
             student_result=body.student_result,
+            inputs=body.inputs,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

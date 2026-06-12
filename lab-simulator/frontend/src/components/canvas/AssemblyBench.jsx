@@ -47,6 +47,8 @@ export default function AssemblyBench({
   // Spot color for localized indicator effect
   spotColor = null,
   spotOpacity = 0,
+  // Label under the indicator dropper (e.g. "NET" for P5, "Fenolft." for P2)
+  dropperLabel = 'NET',
 }) {
   const [nearTarget, setNearTarget] = useState(false);
   const [tiltProgress, setTiltProgress] = useState(0);
@@ -429,7 +431,7 @@ export default function AssemblyBench({
             />
             <Text
               x={width / 2 - 30} y={step4ErlenmeyerY - 45}
-              text="NET" fontSize={11} fill="#64748B"
+              text={dropperLabel} fontSize={11} fill="#64748B"
               fontFamily="IBM Plex Sans" width={60} align="center"
             />
 
