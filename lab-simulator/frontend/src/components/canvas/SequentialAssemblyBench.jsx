@@ -164,12 +164,16 @@ const STEP_CONFIGS_BY_PRACTICE = {
     {
       label: 'Pipeta volumétrica 25 mL — alícuota',
       vesselType: 'pipette',
-      pourColor: '#DAE8F4',
-      tiltAngle: 100,
-      vesselH: 200,
+      // Pipettes DRAIN by gravity — they never tip over. drainVertical keeps
+      // the pipette upright, lowers the tip over the flask mouth, and empties
+      // the internal liquid out the tip (mirrors PipetteBench).
+      drainVertical: true,
+      pourColor: '#BBD9F0',
+      tiltAngle: 0,
+      vesselH: 205,   // tip-to-top length (tip at local origin)
       baseX: 128,
       restBottom: 0,
-      hint: 'Mantén presionada la pipeta para transferir la alícuota →',
+      hint: 'Mantén presionada la pipeta para vaciar la alícuota →',
     },
     {
       // Step 6 (tampón pH 10) runs on BottleBench — placeholder only
@@ -435,8 +439,36 @@ export default function SequentialAssemblyBench({
   let vesselY = restY;
   let vesselRotation = 0;
   let liquidAlpha = 0.62;
+  // Fraction of a pipette's internal liquid that has drained out (0 full → 1
+  // empty). Only meaningful for drainVertical vessels; drives the meniscus.
+  let pipetteDrain = 0;
+  // Spout (pour origin) — set per branch below.
+  let spoutX = vesselX;
+  let spoutY = vesselY - stepCfg.vesselH;
 
-  if (isHoldPourAction && holdProgress > 0) {
+  if (isHoldPourAction && holdProgress > 0 && stepCfg.drainVertical) {
+    // ── Vertical drain (volumetric pipette) — never tips over ──────────────
+    // 0.00–0.20  Slide upright to hover over the flask mouth
+    // 0.30–0.72  Liquid drains out the tip — stream visible — flask fills
+    // 0.80–1.00  Slide back to rest
+    const p = holdProgress;
+    const slideIn   = easeInOut(sub(p, 0.00, 0.20));
+    const slideBack = easeInOut(sub(p, 0.80, 1.00));
+    const moveFrac  = slideIn * (1 - slideBack);
+
+    // Target: pipette tip (its local origin) hovers just above the mouth.
+    // Kept close to the mouth so the ~205px-tall pipette stays fully on canvas.
+    const pourTipX = flaskX;
+    const pourTipY = mouthY - 12;
+    vesselX = restX + (pourTipX - restX) * moveFrac;
+    vesselY = restY + (pourTipY - restY) * moveFrac;
+    vesselRotation = 0;
+
+    pipetteDrain = easeInOut(sub(p, 0.30, 0.72));
+    // Stream leaves the tip, which sits at the vessel's local origin.
+    spoutX = vesselX;
+    spoutY = vesselY;
+  } else if (isHoldPourAction && holdProgress > 0) {
     const p = holdProgress;
     // Sub-phases (mirrors PipetteBench pattern):
     // 0.00–0.18  Slide vessel from rest to near flask
@@ -466,18 +498,21 @@ export default function SequentialAssemblyBench({
     vesselY = restY + (targetY - restY) * moveFrac;
     vesselRotation = stepCfg.tiltAngle * tiltFrac;
     liquidAlpha = Math.max(0.18, 0.62 - tiltFrac * 0.38);
+
+    // Spout position after tilt (for PourAnimation)
+    const tiltRad = vesselRotation * Math.PI / 180;
+    spoutX = vesselX + stepCfg.vesselH * Math.sin(tiltRad);
+    spoutY = vesselY - stepCfg.vesselH * Math.cos(tiltRad);
   }
 
-  // Spout position after tilt (for PourAnimation)
-  const tiltRad = vesselRotation * Math.PI / 180;
-  const spoutX = vesselX + stepCfg.vesselH * Math.sin(tiltRad);
-  const spoutY = vesselY - stepCfg.vesselH * Math.cos(tiltRad);
-
   // Stream shows only while pouring forward (held or committed), never while
-  // the vessel ramps back after an early release.
+  // the vessel ramps back after an early release. Pipettes drain over a
+  // slightly wider window that matches the meniscus descent.
+  const pourWindow = stepCfg.drainVertical
+    ? (holdProgress > 0.32 && holdProgress < 0.72)
+    : (holdProgress > 0.34 && holdProgress < 0.70);
   const isPouringStream = isHoldPourAction &&
-    (holding || committedRef.current) &&
-    holdProgress > 0.34 && holdProgress < 0.70;
+    (holding || committedRef.current) && pourWindow;
 
   // Glow ring feedback while the vessel approaches / pours into the flask
   const nearTarget = isHoldPourAction && holding && holdProgress > 0.15;
@@ -1034,13 +1069,23 @@ export default function SequentialAssemblyBench({
               {/* Tapered tip */}
               <Line points={[-3, -12, 0, 0, 3, -12]}
                 closed fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
-              {/* Liquid (aliquot fills stems + bulb) */}
-              <Rect x={-1.5} y={-196} width={3} height={56}
-                fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
-              <Ellipse x={0} y={-116} radiusX={10.5} radiusY={23.5}
-                fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
-              <Rect x={-1.5} y={-92} width={3} height={86}
-                fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+              {/* Liquid (aliquot fills stems + bulb). As the pipette drains,
+                  the meniscus descends from the top (−196) toward the tip
+                  (−6); the clip rect hides everything above it. */}
+              <Group
+                clipFunc={(ctx) => {
+                  const liqTop = -196, liqTipEnd = -6;
+                  const meniscusY = liqTop + pipetteDrain * (liqTipEnd - liqTop);
+                  ctx.rect(-14, meniscusY, 28, liqTipEnd - meniscusY + 2);
+                }}
+              >
+                <Rect x={-1.5} y={-196} width={3} height={56}
+                  fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+                <Ellipse x={0} y={-116} radiusX={10.5} radiusY={23.5}
+                  fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+                <Rect x={-1.5} y={-92} width={3} height={86}
+                  fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+              </Group>
               {/* Aforo ring */}
               <Line points={[-6, -186, 6, -186]} stroke="#DC2626" strokeWidth={1.4} />
               {/* Capacity text */}
