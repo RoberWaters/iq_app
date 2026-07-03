@@ -32,6 +32,9 @@ export default function LabBench({ width = 500, height = 650 }) {
   const flaskFillLevel = (fillByVolume && measuredValue != null && fillByVolume[String(Math.round(measuredValue))])
     || titrationConfig.flaskFillLevel
     || 0.44;
+  // Flask capacity (mL) scales the Erlenmeyer graduations so the level reads
+  // correctly (P6: 35 mL in the 100 mL flask → level on the "35" position).
+  const flaskCapacity = titrationConfig.flaskCapacity || 250;
 
   // ── Localized vs uniform color mechanic with progressive mixing ─────────
   const isStirring = stirrerOn && stirBarInFlask;
@@ -193,6 +196,7 @@ export default function LabBench({ width = 500, height = 650 }) {
             fillLevel={flaskFillLevel}
             isStirring={isStirring}
             stirSpeed={stirrerSpeed}
+            capacity={flaskCapacity}
           />
 
           {/* Indicator/titrant dye diffusing inside liquid when stirrer OFF */}

@@ -42,6 +42,7 @@ export default function BottleBench({
   flaskFillLevel = 0.08,
   flaskLiquidColor = '#DCE8F5',
   flaskShape = 'erlenmeyer',        // 'erlenmeyer' | 'beaker'
+  flaskCapacity = 250,              // mL — scales the Erlenmeyer graduations
   flaskLabel = 'Matraz 100 mL',
   flaskContentLabel = '10 mL\nmuestra',
   // Existing precipitate dissolves as the pour progresses (0 → no fade, 1 → gone)
@@ -290,6 +291,7 @@ export default function BottleBench({
               y={flaskMouthY}
               fillLevel={flaskFillLevel}
               liquidColor={flaskLiquidColor}
+              capacity={flaskCapacity}
             />
           </Group>
 

@@ -239,6 +239,8 @@ export default function SequentialAssemblyBench({
   // Precipitate the current step will deposit (visualAfter.precipitate) —
   // grown progressively during the pour instead of appearing at commit
   targetPrecipitate = null,
+  // Working flask capacity (mL) — scales the Erlenmeyer graduations
+  flaskCapacity = 250,
   // Drop mode props (for add_indicator steps)
   isDropStep = false,
   isDropping = false,
@@ -673,6 +675,7 @@ export default function SequentialAssemblyBench({
             y={flaskY}
             liquidColor={containerColor}
             fillLevel={displayFill}
+            capacity={flaskCapacity}
           />
         </Group>
 

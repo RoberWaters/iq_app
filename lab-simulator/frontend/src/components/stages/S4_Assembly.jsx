@@ -31,6 +31,9 @@ export default function S4_Assembly() {
 
   // Interactive assembly hook (only used for P5-style)
   const maxCapacity = practiceConfig?.measurement?.range?.[1] || 250;
+  // Working flask capacity (mL) — scales the Erlenmeyer graduations so the
+  // liquid level reads correctly (P6: 100 mL flask, 25 mL sample → mark "25")
+  const flaskCapacity = practiceConfig?.titration?.flaskCapacity || 250;
   const interactiveAssembly = useAssembly(measuredValue || 100, maxCapacity);
 
   // Sequential assembly hook (only used for P4-style).
@@ -87,6 +90,7 @@ export default function S4_Assembly() {
       setAssemblyCorrect={setAssemblyCorrect}
       setCurrentStage={setCurrentStage}
       navigate={navigate}
+      flaskCapacity={flaskCapacity}
     />
   );
 }
@@ -902,6 +906,7 @@ function SequentialAssemblyView({
   practiceId, sessionId, completedSteps, completeStep,
   setAssemblyCorrect, setCurrentStage,
   navigate,
+  flaskCapacity = 250,
 }) {
   const {
     currentStepIndex, currentStep, totalSteps,
@@ -1574,6 +1579,7 @@ function SequentialAssemblyView({
               sampleName={currentStep?.bottleLabel || 'Agua\nDestilada'}
               showFlask={true}
               flaskShape={currentStep?.flaskShape || 'erlenmeyer'}
+              flaskCapacity={flaskCapacity}
               flaskLabel={currentStep?.flaskLabel || 'Matraz 100 mL'}
               flaskContentLabel={flaskState?.label || ''}
               flaskFillLevel={computedFlaskFill}
@@ -1639,6 +1645,7 @@ function SequentialAssemblyView({
               pendingAdvance={pendingAdvance}
               targetFillLevel={currentStep?.visualAfter?.fillLevel ?? null}
               targetPrecipitate={currentStep?.visualAfter?.precipitate ?? null}
+              flaskCapacity={flaskCapacity}
               onExecuteStep={() => executeStep({ fillDuration: 700 })}
               practiceId={practiceId}
               isDropStep={isDropStep}

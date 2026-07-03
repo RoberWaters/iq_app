@@ -135,7 +135,8 @@ PRACTICE_6 = {
             },
             "visualAfter": {
                 "containerShape": "erlenmeyer",
-                "fillLevel": 0.30,
+                # 25 mL in the 100 mL Erlenmeyer — level on the "25" graduation
+                "fillLevel": 0.25,
                 "containerColor": "#D9EAF5",
                 "label": "Muestra de 25.0 mL",
             },
@@ -157,7 +158,8 @@ PRACTICE_6 = {
             "criticalNote": "El tampón mantiene el pH en 10, necesario para que el complejo Mg-EDTA sea estable y el NET funcione como indicador.",
             "visualAfter": {
                 "containerShape": "erlenmeyer",
-                "fillLevel": 0.40,
+                # 25 mL sample + 10 mL buffer = 35 mL on the graduation scale
+                "fillLevel": 0.35,
                 "containerColor": "#D8E4EC",
                 "label": "pH ajustado a 10",
             },
@@ -174,7 +176,7 @@ PRACTICE_6 = {
             "visualAfter": {
                 "containerShape": "erlenmeyer",
                 "containerColor": "#CD5C5C",
-                "fillLevel": 0.40,
+                "fillLevel": 0.35,
                 "label": "Solución rojiza — lista para titular",
                 "isTransparent": True,
             },
@@ -202,7 +204,10 @@ PRACTICE_6 = {
         "referenceValue": 5.000,     # reference mass in grams
         "proportionality": "direct", # more salt → more EDTA
 
-        "flaskFillLevel": 0.40,
+        # 35 mL (25 sample + 10 buffer) in the 100 mL Erlenmeyer; flaskCapacity
+        # makes the flask graduations read 20/40/60/80 so the level matches.
+        "flaskFillLevel": 0.35,
+        "flaskCapacity": 100,
 
         "colorTransitions": [
             {"progress": 0.00, "color": "#CD5C5C", "description": "Rojizo/vino — complejo Mg-NET"},
