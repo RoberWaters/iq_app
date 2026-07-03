@@ -26,7 +26,7 @@ export const PRACTICES = [
   {
     id: 6, number: 6, name: "Pureza de MgCl₂·6H₂O",
     fullName: "Determinación de la Pureza de Cloruro de Magnesio Hexahidratado por Complejometría con EDTA",
-    description: "Se pesa la sal, se disuelve y afora a 250 mL, se toma una alícuota de 25 mL y se valora el Mg²⁺ con EDTA Na₂ 0.10 M usando NET como indicador a pH 10.",
+    description: "Se pesa la sal, se disuelve y afora a 250 mL, se toman 25 mL de la muestra con pipeta volumétrica y se valora el Mg²⁺ con EDTA Na₂ 0.10 M usando NET como indicador a pH 10.",
     category: "Complejometría", difficulty: "media", implemented: true, comingSoon: false,
   },
   {

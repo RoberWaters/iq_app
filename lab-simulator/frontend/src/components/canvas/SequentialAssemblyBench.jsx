@@ -162,18 +162,24 @@ const STEP_CONFIGS_BY_PRACTICE = {
       hint: 'Mantén presionada la pizeta para completar hasta el aforo →',
     },
     {
-      label: 'Pipeta volumétrica 25 mL — alícuota',
+      label: 'Pipeta volumétrica 25 mL — muestra',
       vesselType: 'pipette',
       // Pipettes DRAIN by gravity — they never tip over. drainVertical keeps
       // the pipette upright, lowers the tip over the flask mouth, and empties
       // the internal liquid out the tip (mirrors PipetteBench).
       drainVertical: true,
+      // Two-stage transfer: first hold ASPIRATES from the source volumetric
+      // flask (liquid rises into the pipette), second hold drains into the
+      // Erlenmeyer. The source flask renders at sourceX during this step.
+      twoStage: true,
+      sourceX: 100,
       pourColor: '#BBD9F0',
       tiltAngle: 0,
       vesselH: 205,   // tip-to-top length (tip at local origin)
-      baseX: 128,
+      baseX: 210,
       restBottom: 0,
-      hint: 'Mantén presionada la pipeta para vaciar la alícuota →',
+      hint: 'Mantén presionada la pipeta para extraer la muestra del matraz aforado ←',
+      hintLoaded: 'Mantén presionada la pipeta para vaciar la muestra en el Erlenmeyer →',
     },
     {
       // Step 6 (tampón pH 10) runs on BottleBench — placeholder only
@@ -259,6 +265,13 @@ export default function SequentialAssemblyBench({
   const onExecuteStepRef = useRef(onExecuteStep);
   onExecuteStepRef.current = onExecuteStep;
 
+  // Two-stage pipette steps (aspirate → drain): pipLoaded marks that the
+  // first hold (extraction from the source flask) already completed. While
+  // phaseAdvanceRef is set, a committed hold completes the aspirate phase
+  // on settle instead of executing the step.
+  const [pipLoaded, setPipLoaded] = useState(false);
+  const phaseAdvanceRef = useRef(null);
+
   // ── Foil descent animation ──────────────────────────────────────────────────
   const [foilDescend, setFoilDescend] = useState(0);
   const foilDescendRef = useRef(0);
@@ -288,10 +301,14 @@ export default function SequentialAssemblyBench({
         p = Math.max(0, p - dt / RELEASE_RETURN_MS);
       }
 
-      // Pour phase finished while held → commit the step exactly once.
+      // Pour phase finished while held → commit exactly once. During the
+      // aspirate leg of a two-stage pipette step (phaseAdvanceRef set) the
+      // step does NOT execute yet — the phase completes on settle instead.
       if (!committedRef.current && p >= COMMIT_POINT) {
         committedRef.current = true;
-        if (onExecuteStepRef.current) setTimeout(onExecuteStepRef.current, 0);
+        if (!phaseAdvanceRef.current && onExecuteStepRef.current) {
+          setTimeout(onExecuteStepRef.current, 0);
+        }
       }
 
       holdRef.current = p;
@@ -304,9 +321,23 @@ export default function SequentialAssemblyBench({
         holdRafRef.current = requestAnimationFrame(frame);
       } else {
         holdRafRef.current = null;
+        if (committedRef.current && phaseAdvanceRef.current) {
+          setTimeout(phaseAdvanceRef.current, 0);
+        }
       }
     };
     holdRafRef.current = requestAnimationFrame(frame);
+  }, []);
+
+  // Aspirate leg finished (pipette returned to rest, loaded): reset the hold
+  // machinery so the second hold runs the drain leg.
+  const completeAspirate = useCallback(() => {
+    committedRef.current = false;
+    holdingRef.current = false;
+    holdRef.current = 0;
+    setHolding(false);
+    setHoldProgress(0);
+    setPipLoaded(true);
   }, []);
 
   const startHold = useCallback(() => {
@@ -342,6 +373,7 @@ export default function SequentialAssemblyBench({
     holdRef.current = 0;
     setHolding(false);
     setHoldProgress(0);
+    setPipLoaded(false);
     stepStartFillRef.current = flaskState.fillLevel || 0;
     if (holdRafRef.current) {
       cancelAnimationFrame(holdRafRef.current);
@@ -406,8 +438,19 @@ export default function SequentialAssemblyBench({
   // fill toward targetFillLevel during the pour phase (0.32–0.72). The hook's
   // own fill animation (post-commit) never exceeds the target, so max() keeps
   // the visual monotonic and free of double animation.
+  // ── Step config (per-practice) — needed by the fill/precipitate logic ──────
+  const practiceSteps = STEP_CONFIGS_BY_PRACTICE[practiceId] || [];
+  const stepCfg = practiceSteps[Math.min(currentStepIndex, practiceSteps.length - 1)] || FALLBACK_STEP;
+
+  // Two-stage pipette step, first leg pending: the hold ASPIRATES from the
+  // source flask — nothing lands in the working container yet. While this
+  // phase is active, a committed hold completes it (via completeAspirate)
+  // instead of executing the step.
+  const isAspiratePhase = !!(stepCfg.twoStage && !pipLoaded);
+  phaseAdvanceRef.current = isAspiratePhase ? completeAspirate : null;
+
   let displayFill = fillLevel;
-  if (isHoldPourAction && typeof targetFillLevel === 'number') {
+  if (isHoldPourAction && !isAspiratePhase && typeof targetFillLevel === 'number') {
     const pourFrac = sub(holdProgress, 0.32, 0.72);
     const heldFill = stepStartFillRef.current +
       (targetFillLevel - stepStartFillRef.current) * pourFrac;
@@ -427,7 +470,7 @@ export default function SequentialAssemblyBench({
   // the mound accumulates with the pour instead of popping in at commit. The
   // same 0.32–0.72 window as displayFill keeps solid and liquid in sync; an
   // early release shrinks it back along with the fill.
-  const pourFrac = isHoldPourAction ? sub(holdProgress, 0.32, 0.72) : 0;
+  const pourFrac = (isHoldPourAction && !isAspiratePhase) ? sub(holdProgress, 0.32, 0.72) : 0;
   const pendingPrecipitate = (!precipitate && targetPrecipitate && pourFrac > 0)
     ? targetPrecipitate
     : null;
@@ -437,10 +480,6 @@ export default function SequentialAssemblyBench({
   const precipitateLayers = precipSource
     ? [{ type: precipSource.type, color: precipSource.color, opacity: precipSource.opacity, density: precipSource.density || 0.65 }]
     : [];
-
-  // ── Step config (per-practice) ──────────────────────────────────────────────
-  const practiceSteps = STEP_CONFIGS_BY_PRACTICE[practiceId] || [];
-  const stepCfg = practiceSteps[Math.min(currentStepIndex, practiceSteps.length - 1)] || FALLBACK_STEP;
 
   // Rest position: grounded vessels sit on the bench (restBottom = lowest
   // local-y point of the vessel drawing); hovering vessels use absolute baseY.
@@ -461,8 +500,38 @@ export default function SequentialAssemblyBench({
   let spoutX = vesselX;
   let spoutY = vesselY - stepCfg.vesselH;
 
-  if (isHoldPourAction && holdProgress > 0 && stepCfg.drainVertical) {
-    // ── Vertical drain (volumetric pipette) — never tips over ──────────────
+  // Source volumetric flask geometry (two-stage pipette steps). The flask is
+  // ~150 px tall; its aforo mark sits where the liquid starts (aforada).
+  const srcX = stepCfg.sourceX ?? 100;
+  const srcMouthY = benchY - 150;
+  const srcFillStart = 0.80;  // meniscus on the aforo mark
+  const srcFillEnd = 0.73;    // after the 25 mL sample is withdrawn
+  // How much of the sample has been aspirated (drives pipette + source levels)
+  let aspirateFrac = pipLoaded ? 1 : 0;
+
+  if (isHoldPourAction && stepCfg.drainVertical && isAspiratePhase) {
+    // ── Aspirate leg: extract the sample from the source flask ────────────
+    // 0.00–0.18  Slide upright over the source flask mouth
+    // 0.18–0.28  Lower tip into the neck, below the meniscus
+    // 0.30–0.72  Liquid rises into the pipette — source level drops
+    // 0.72–0.82  Lift tip out of the neck
+    // 0.82–1.00  Return to rest, loaded
+    const p = holdProgress;
+    const slideIn   = easeInOut(sub(p, 0.00, 0.18));
+    const dip       = easeInOut(sub(p, 0.18, 0.28));
+    const lift      = easeInOut(sub(p, 0.72, 0.82));
+    const slideBack = easeInOut(sub(p, 0.82, 1.00));
+    const moveFrac  = slideIn * (1 - slideBack);
+    const dipFrac   = dip * (1 - lift);
+
+    vesselX = restX + (srcX - restX) * moveFrac;
+    vesselY = restY + ((srcMouthY - 6) - restY) * moveFrac + 52 * dipFrac;
+    vesselRotation = 0;
+
+    aspirateFrac = sub(p, 0.30, 0.72);
+    pipetteDrain = 1 - aspirateFrac;  // meniscus climbs from the tip
+  } else if (isHoldPourAction && holdProgress > 0 && stepCfg.drainVertical) {
+    // ── Drain leg (volumetric pipette) — never tips over ───────────────────
     // 0.00–0.20  Slide upright to hover over the flask mouth
     // 0.30–0.72  Liquid drains out the tip — stream visible — flask fills
     // 0.80–1.00  Slide back to rest
@@ -483,6 +552,9 @@ export default function SequentialAssemblyBench({
     // Stream leaves the tip, which sits at the vessel's local origin.
     spoutX = vesselX;
     spoutY = vesselY;
+  } else if (stepCfg.drainVertical && isAspiratePhase) {
+    // At rest before the first hold: the pipette is still empty.
+    pipetteDrain = 1;
   } else if (isHoldPourAction && holdProgress > 0) {
     const p = holdProgress;
     // Sub-phases (mirrors PipetteBench pattern):
@@ -520,17 +592,24 @@ export default function SequentialAssemblyBench({
     spoutY = vesselY - stepCfg.vesselH * Math.cos(tiltRad);
   }
 
+  // Liquid level in the source flask: drops as the sample is aspirated.
+  const srcFill = srcFillStart + (srcFillEnd - srcFillStart) * aspirateFrac;
+
   // Stream shows only while pouring forward (held or committed), never while
-  // the vessel ramps back after an early release. Pipettes drain over a
-  // slightly wider window that matches the meniscus descent.
+  // the vessel ramps back after an early release, and never during the
+  // aspirate leg (suction — nothing falls). Pipettes drain over a slightly
+  // wider window that matches the meniscus descent.
   const pourWindow = stepCfg.drainVertical
-    ? (holdProgress > 0.32 && holdProgress < 0.72)
+    ? (!isAspiratePhase && holdProgress > 0.32 && holdProgress < 0.72)
     : (holdProgress > 0.34 && holdProgress < 0.70);
   const isPouringStream = isHoldPourAction &&
     (holding || committedRef.current) && pourWindow;
 
-  // Glow ring feedback while the vessel approaches / pours into the flask
+  // Glow ring feedback while the vessel approaches / pours into the flask.
+  // During the aspirate leg the glow marks the SOURCE flask instead.
   const nearTarget = isHoldPourAction && holding && holdProgress > 0.15;
+  const glowOnTarget = nearTarget && !isAspiratePhase;
+  const glowOnSource = nearTarget && isAspiratePhase;
 
   // Foil wrap animation: fade-in at flask position (0 → 1 opacity over 600ms)
   const foilAnimOpacity = foilDescend;
@@ -571,7 +650,9 @@ export default function SequentialAssemblyBench({
     onMouseLeave: (e) => setCursor(e, 'default'),
   } : {};
 
-  const hint = stepCfg.hint || '';
+  const hint = (stepCfg.twoStage && pipLoaded && stepCfg.hintLoaded)
+    ? stepCfg.hintLoaded
+    : (stepCfg.hint || '');
 
   return (
     <Stage width={width} height={height}>
@@ -766,9 +847,79 @@ export default function SequentialAssemblyBench({
           y={flaskCY}
           radius={85}
           fill="#3B82F6"
-          opacity={nearTarget ? 0.12 : 0}
+          opacity={glowOnTarget ? 0.12 : 0}
           listening={false}
         />
+
+        {/* ── Source volumetric flask (two-stage pipette steps: P6 step 5) ──
+            The aforada solution the pipette extracts the sample from. Always
+            rendered, opacity-toggled; its level drops during aspiration. */}
+        <Circle
+          x={srcX}
+          y={srcMouthY + 90}
+          radius={75}
+          fill="#3B82F6"
+          opacity={glowOnSource ? 0.12 : 0}
+          listening={false}
+        />
+        <Group
+          opacity={practiceId === 6 && currentStepIndex === 4 ? 1 : 0}
+          listening={false}
+        >
+          {/* Liquid — clipped to the flask silhouette, top edge = meniscus */}
+          <Group
+            clipFunc={(ctx) => {
+              const liqTop = benchY - 150 * srcFill;
+              ctx.rect(srcX - 36, liqTop, 72, benchY - liqTop - 1);
+            }}
+          >
+            {/* Bulb liquid */}
+            <Line
+              points={[
+                srcX - 8, srcMouthY + 56,
+                srcX + 8, srcMouthY + 56,
+                srcX + 33, benchY - 26,
+                srcX + 27, benchY - 2,
+                srcX - 27, benchY - 2,
+                srcX - 33, benchY - 26,
+              ]}
+              closed tension={0.32}
+              fill="#D9EAF5" opacity={0.85}
+            />
+            {/* Neck liquid */}
+            <Rect x={srcX - 6} y={srcMouthY + 2} width={12} height={58}
+              fill="#D9EAF5" opacity={0.85} />
+          </Group>
+          {/* Neck glass */}
+          <Rect x={srcX - 8} y={srcMouthY} width={16} height={60}
+            fill="rgba(232,244,253,0.30)" stroke="#94A3B8" strokeWidth={1.4} />
+          {/* Bulb glass (pear silhouette) */}
+          <Line
+            points={[
+              srcX - 8, srcMouthY + 58,
+              srcX + 8, srcMouthY + 58,
+              srcX + 34, benchY - 28,
+              srcX + 28, benchY,
+              srcX - 28, benchY,
+              srcX - 34, benchY - 28,
+            ]}
+            closed tension={0.32}
+            fill="rgba(232,244,253,0.20)" stroke="#94A3B8" strokeWidth={1.5}
+          />
+          {/* Mouth rim */}
+          <Line points={[srcX - 8, srcMouthY, srcX + 8, srcMouthY]}
+            stroke="#94A3B8" strokeWidth={2.2} lineCap="round" />
+          {/* Aforo mark — the meniscus starts exactly on it (solución aforada) */}
+          <Line points={[srcX - 8, benchY - 150 * srcFillStart, srcX + 8, benchY - 150 * srcFillStart]}
+            stroke="#1D4ED8" strokeWidth={1.4} />
+          {/* Glass highlight */}
+          <Rect x={srcX - 26} y={benchY - 52} width={4} height={34}
+            fill="white" opacity={0.25} cornerRadius={2} />
+          {/* Caption */}
+          <Text x={srcX - 55} y={benchY + 5} text="Matraz aforado 250 mL"
+            fontSize={9} fill="#64748B" fontFamily="IBM Plex Sans"
+            width={110} align="center" />
+        </Group>
 
         {/* ════════════════════════════════════════════════════════════════
             Draggable vessel wrapper (Group at (0,0)).
@@ -1084,7 +1235,9 @@ export default function SequentialAssemblyBench({
                 fill="rgba(0,0,0,0.001)" />
             </Group>
 
-            {/* ── P6 Step 4: Volumetric pipette 25 mL with aliquot ─────── */}
+            {/* ── P6 Step 4: Volumetric pipette 25 mL (two-stage sample
+                transfer: aspirates from the source flask, drains into the
+                Erlenmeyer) ─────────────────────────────────────────────── */}
             <Group opacity={practiceId === 6 && currentStepIndex === 4 ? 1 : 0} listening={practiceId === 6 && currentStepIndex === 4}>
               {/* Upper stem */}
               <Rect x={-3} y={-200} width={6} height={60}
@@ -1098,14 +1251,15 @@ export default function SequentialAssemblyBench({
               {/* Tapered tip */}
               <Line points={[-3, -12, 0, 0, 3, -12]}
                 closed fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
-              {/* Liquid (aliquot fills stems + bulb). As the pipette drains,
-                  the meniscus descends from the top (−196) toward the tip
-                  (−6); the clip rect hides everything above it. */}
+              {/* Liquid (sample fills stems + bulb). The meniscus moves
+                  between the top (−196, full) and the tip (−6, empty): it
+                  climbs while aspirating and descends while draining; the
+                  clip rect hides everything above it. */}
               <Group
                 clipFunc={(ctx) => {
                   const liqTop = -196, liqTipEnd = -6;
                   const meniscusY = liqTop + pipetteDrain * (liqTipEnd - liqTop);
-                  ctx.rect(-14, meniscusY, 28, liqTipEnd - meniscusY + 2);
+                  ctx.rect(-14, meniscusY, 28, Math.max(0, liqTipEnd - meniscusY));
                 }}
               >
                 <Rect x={-1.5} y={-196} width={3} height={56}
