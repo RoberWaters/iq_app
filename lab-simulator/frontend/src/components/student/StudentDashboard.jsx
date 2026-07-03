@@ -20,6 +20,10 @@ const PRACTICE_STATUS = {
   closed:  { label: 'Cerrada',   className: 'badge--warning' },
 };
 
+// Development account (scripts/create_dev_user.py): completed practices never
+// lock for this user — they can be repeated at any time (the grade upserts).
+const DEV_TESTER_USERNAME = 'dev.tester';
+
 function ScoreDisplay({ label, value }) {
   return (
     <div className="sdb-score-item">
@@ -31,7 +35,7 @@ function ScoreDisplay({ label, value }) {
   );
 }
 
-function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName, onAction }) {
+function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName, onAction, canRetake = false }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -100,16 +104,30 @@ function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName
 
     if (practice.active_session_id) {
       return (
-        <button className="btn btn--warning btn--sm" onClick={handleResume}>
-          Reanudar (etapa {Math.max(2, practice.active_session_stage)})
-        </button>
+        <>
+          <button className="btn btn--warning btn--sm" onClick={handleResume}>
+            Reanudar (etapa {Math.max(2, practice.active_session_stage)})
+          </button>
+          {canRetake && (
+            <button className="btn btn--outline-primary btn--sm" onClick={handleStart}>
+              Nueva sesión
+            </button>
+          )}
+        </>
       );
     }
     if (isCompleted) {
       return (
-        <button className="btn btn--outline-primary btn--sm" onClick={handleViewResult}>
-          Ver resultado
-        </button>
+        <>
+          <button className="btn btn--outline-primary btn--sm" onClick={handleViewResult}>
+            Ver resultado
+          </button>
+          {canRetake && (
+            <button className="btn btn--primary btn--sm" onClick={handleStart}>
+              Repetir práctica
+            </button>
+          )}
+        </>
       );
     }
     if (isBlocked) {
@@ -174,8 +192,9 @@ function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
-  const { logout } = useAuthStore();
+  const { logout, user } = useAuthStore();
   const { setPractice, setSessionId, setCurrentStage, setReport } = useSimulatorStore();
+  const canRetake = user?.username === DEV_TESTER_USERNAME;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -292,6 +311,7 @@ export default function StudentDashboard() {
                 sectionCode={data.section_code}
                 studentName={data.student_name}
                 onAction={handleViewResult}
+                canRetake={canRetake}
               />
             ))}
           </div>
