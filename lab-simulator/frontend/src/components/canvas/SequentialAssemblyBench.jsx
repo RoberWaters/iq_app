@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Stage, Layer, Group, Rect, Line, Circle, Text } from 'react-konva';
+import { Stage, Layer, Group, Rect, Line, Circle, Ellipse, Text } from 'react-konva';
 import Erlenmeyer from './Erlenmeyer';
 import PrecipitateEffect from './PrecipitateEffect';
 import FoilCover from './FoilCover';
@@ -11,23 +11,26 @@ import GraduatedCylinder from './GraduatedCylinder';
  * Canvas for sequential assembly (P4 Volhard and similar).
  *
  * Each step shows the appropriate vessel on the left. For pour-type steps
- * the vessel is DRAGGABLE: drop it onto the Erlenmeyer to execute the step.
- * For the indicator step the dropper bottle is CLICKABLE. The cover step
- * has no vessel and is handled by a button in the parent panel.
- *
- * A snap-back animation returns the vessel to its rest position after a
- * successful or unsuccessful drop. A blue glow ring on the Erlenmeyer
- * provides visual feedback while the vessel is dragged near it.
+ * the vessel uses PRESS-AND-HOLD: while the pointer is held down the vessel
+ * slides toward the flask, tilts, and pours; releasing early returns it to
+ * rest without executing the step. Once the pour phase completes, the step
+ * commits and the vessel returns on its own. The cover (foil) step executes
+ * on click, and indicator steps use the click-per-drop dropper mode.
  *
  * react-konva rules enforced:
  *   - NEVER conditional rendering inside Layer — use opacity toggle.
- *   - All 7 vessel sub-Groups always rendered; only the active one is visible.
+ *   - All vessel sub-Groups always rendered; only the active one is visible.
  *   - setCursor wraps getStage() in try-catch (can return null during reconciliation).
  *   - onExecuteStep is deferred with setTimeout(fn, 0) to avoid setState
  *     inside a Konva event handler.
  */
 
-const SNAP_DISTANCE = 110; // px — vessel center must be this close to flask center
+// Hold-to-pour timeline (fraction of HOLD_TOTAL_MS):
+//   0.00–0.18 slide to flask · 0.18–0.32 tilt · 0.32–0.72 pour ·
+//   0.72–0.84 un-tilt · 0.84–1.00 slide back
+const HOLD_TOTAL_MS = 2500;
+const COMMIT_POINT = 0.72;   // pour finished — step executes here
+const RELEASE_RETURN_MS = 900; // ramp-back speed after an early release
 
 function setCursor(e, cursor) {
   try {
@@ -38,6 +41,9 @@ function setCursor(e, cursor) {
 
 // ─── Per-practice step configurations ─────────────────────────────────────────
 // Each practice defines its own vessel visuals, hints, and layout for assembly.
+// `restBottom` is the vessel's lowest local-y point: when present the vessel is
+// grounded on the bench (baseY = benchY − restBottom). Vessels held in the air
+// (droppers hovering over the flask) use an absolute `baseY` instead.
 const STEP_CONFIGS_BY_PRACTICE = {
   3: [
     {
@@ -59,8 +65,8 @@ const STEP_CONFIGS_BY_PRACTICE = {
       tiltAngle: 100,
       vesselH: 200,
       baseX: 128,
-      baseY: 350,
-      hint: 'Haz clic sobre la probeta para verter →',
+      restBottom: 0,
+      hint: 'Mantén presionada la probeta para verter →',
     },
     {
       label: 'HNO₃ 1:1 — 1 mL',
@@ -69,8 +75,8 @@ const STEP_CONFIGS_BY_PRACTICE = {
       tiltAngle: 100,
       vesselH: 88,
       baseX: 150,
-      baseY: 252,
-      hint: 'Haz clic sobre el frasco de HNO₃ para verter →',
+      restBottom: -11,
+      hint: 'Mantén presionado el frasco de HNO₃ para verter →',
     },
     {
       label: 'AgNO₃ 0.10 M — 50 mL',
@@ -79,8 +85,8 @@ const STEP_CONFIGS_BY_PRACTICE = {
       tiltAngle: 100,
       vesselH: 110,
       baseX: 128,
-      baseY: 278,
-      hint: 'Haz clic sobre el vaso de AgNO₃ para verter →',
+      restBottom: 0,
+      hint: 'Mantén presionado el vaso de AgNO₃ para verter →',
     },
     {
       label: 'Papel aluminio',
@@ -89,7 +95,7 @@ const STEP_CONFIGS_BY_PRACTICE = {
       tiltAngle: 0,
       vesselH: 60,
       baseX: 150,
-      baseY: 280,
+      restBottom: -5,
       hint: 'Haz clic sobre el papel aluminio para colocar →',
     },
     {
@@ -99,13 +105,87 @@ const STEP_CONFIGS_BY_PRACTICE = {
       tiltAngle: 100,
       vesselH: 88,
       baseX: 150,
-      baseY: 252,
-      hint: 'Haz clic sobre el frasco de nitrobenceno para verter →',
+      restBottom: -11,
+      hint: 'Mantén presionado el frasco de nitrobenceno para verter →',
     },
     {
       label: 'Alumbre férrico — 1 mL',
       vesselType: 'dropper',
       pourColor: '#C07808',
+      tiltAngle: 100,
+      vesselH: 88,
+      baseX: 310,
+      baseY: 185,
+      hint: 'Haz clic sobre el gotero para agregar gotas',
+    },
+  ],
+  6: [
+    {
+      label: 'MgCl₂·6H₂O — muestra pesada',
+      vesselType: 'sample_jar',
+      pourColor: '#E2E8F0',
+      tiltAngle: 100,
+      vesselH: 74,
+      baseX: 140,
+      restBottom: -14,
+      hint: 'Mantén presionado el frasco de muestra para verter al beaker →',
+    },
+    {
+      // Step 2 (agua destilada 150 mL) runs on BottleBench — placeholder only
+      label: 'Agua destilada — 150 mL',
+      vesselType: 'none',
+      pourColor: '#C8E4F4',
+      tiltAngle: 0,
+      vesselH: 0,
+      baseX: 0,
+      baseY: 0,
+      hint: '',
+    },
+    {
+      label: 'Solución de MgCl₂ — beaker 250 mL',
+      vesselType: 'beaker',
+      pourColor: '#DAE8F4',
+      tiltAngle: 100,
+      vesselH: 110,
+      baseX: 128,
+      restBottom: 0,
+      hint: 'Mantén presionado el beaker para verter al matraz aforado →',
+    },
+    {
+      label: 'Pizeta con agua destilada — aforar a 250.0 mL',
+      vesselType: 'pizeta',
+      pourColor: '#C8E4F4',
+      tiltAngle: 35,
+      vesselH: 104,
+      baseX: 150,
+      restBottom: -8,
+      hint: 'Mantén presionada la pizeta para completar hasta el aforo →',
+    },
+    {
+      label: 'Pipeta volumétrica 25 mL — alícuota',
+      vesselType: 'pipette',
+      pourColor: '#DAE8F4',
+      tiltAngle: 100,
+      vesselH: 200,
+      baseX: 128,
+      restBottom: 0,
+      hint: 'Mantén presionada la pipeta para transferir la alícuota →',
+    },
+    {
+      // Step 6 (tampón pH 10) runs on BottleBench — placeholder only
+      label: 'Tampón pH 10 — 10 mL',
+      vesselType: 'none',
+      pourColor: '#E8E0D0',
+      tiltAngle: 0,
+      vesselH: 0,
+      baseX: 0,
+      baseY: 0,
+      hint: '',
+    },
+    {
+      label: 'Indicador NET — 5 gotas',
+      vesselType: 'dropper',
+      pourColor: '#3A2A6E',
       tiltAngle: 100,
       vesselH: 88,
       baseX: 310,
@@ -123,8 +203,8 @@ const FALLBACK_STEP = {
   tiltAngle: 100,
   vesselH: 88,
   baseX: 150,
-  baseY: 252,
-  hint: 'Arrastra el reactivo al matraz →',
+  restBottom: -11,
+  hint: 'Mantén presionado el reactivo para verter →',
 };
 
 function easeOutQuad(t) { return t * (2 - t); }
@@ -140,8 +220,12 @@ export default function SequentialAssemblyBench({
   currentStepIndex = 0,
   currentAction = '',
   completed = false,
-  onExecuteStep,       // callback — called when vessel reaches flask or dropper is clicked
+  pendingAdvance = false,
+  onExecuteStep,       // callback — called when the hold-pour commits or the foil is clicked
   practiceId = 4,      // determines which step visual configs to use
+  // Fill level the flask reaches when the current step completes (drives the
+  // live fill while the student holds the pour)
+  targetFillLevel = null,
   // Drop mode props (for add_indicator steps)
   isDropStep = false,
   isDropping = false,
@@ -155,59 +239,114 @@ export default function SequentialAssemblyBench({
   const flaskY = benchY - 160;              // flask sits on the bench
   const flaskCY = flaskY + 80;              // visual centre of flask body
 
-  // ── Multi-phase pour animation (replaces simple tilt) ───────────────────────
-  const [pourAnimProgress, setPourAnimProgress] = useState(0);
-  const pourRafRef = useRef(null);
+  // ── Hold-to-pour state ──────────────────────────────────────────────────────
+  // holdProgress runs the slide→tilt→pour→return timeline. It advances while
+  // the pointer is held (or after the pour committed) and ramps back to rest
+  // on an early release.
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const holdRef = useRef(0);
+  const holdingRef = useRef(false);
+  const committedRef = useRef(false);
+  const holdRafRef = useRef(null);
+  const onExecuteStepRef = useRef(onExecuteStep);
+  onExecuteStepRef.current = onExecuteStep;
 
   // ── Foil descent animation ──────────────────────────────────────────────────
   const [foilDescend, setFoilDescend] = useState(0);
   const foilDescendRef = useRef(0);
   const foilRafRef = useRef(null);
 
-  // ── Drag proximity state ────────────────────────────────────────────────────
-  const [nearTarget, setNearTarget] = useState(false);
-
-  const isPourAction =
+  const isHoldPourAction =
     currentAction === 'add_reagent' ||
     currentAction === 'measure_and_transfer' ||
     currentAction === 'transfer' ||
-    currentAction === 'add_indicator';
+    currentAction === 'weigh_and_transfer';
 
   const isCoverAction = currentAction === 'cover';
 
-  // Multi-phase pour animation: slide → tilt → pour → un-tilt → slide back
-  useEffect(() => {
-    if (!(isAnimating && isPourAction)) {
-      setPourAnimProgress(0);
-      if (pourRafRef.current) cancelAnimationFrame(pourRafRef.current);
-      pourRafRef.current = null;
-      return;
-    }
-
-    const duration = 2500;
-    let startTime = null;
-    let running = true;
-
+  // Single self-continuing rAF loop: runs while holding, while committed, or
+  // while ramping back to rest after an early release.
+  const ensureHoldLoop = useCallback(() => {
+    if (holdRafRef.current != null) return;
+    let last = null;
     const frame = (ts) => {
-      if (!running) return;
-      if (!startTime) startTime = ts;
-      const raw = Math.min(1, (ts - startTime) / duration);
-      setPourAnimProgress(raw);
-      if (raw < 1) {
-        pourRafRef.current = requestAnimationFrame(frame);
+      const dt = last != null ? Math.min(ts - last, 50) : 0;
+      last = ts;
+
+      let p = holdRef.current;
+      if (holdingRef.current || committedRef.current) {
+        p = Math.min(1, p + dt / HOLD_TOTAL_MS);
       } else {
-        pourRafRef.current = null;
+        p = Math.max(0, p - dt / RELEASE_RETURN_MS);
+      }
+
+      // Pour phase finished while held → commit the step exactly once.
+      if (!committedRef.current && p >= COMMIT_POINT) {
+        committedRef.current = true;
+        if (onExecuteStepRef.current) setTimeout(onExecuteStepRef.current, 0);
+      }
+
+      holdRef.current = p;
+      setHoldProgress(p);
+
+      const settled = committedRef.current
+        ? p >= 1
+        : (!holdingRef.current && p <= 0);
+      if (!settled) {
+        holdRafRef.current = requestAnimationFrame(frame);
+      } else {
+        holdRafRef.current = null;
       }
     };
+    holdRafRef.current = requestAnimationFrame(frame);
+  }, []);
 
-    if (pourRafRef.current) cancelAnimationFrame(pourRafRef.current);
-    pourRafRef.current = requestAnimationFrame(frame);
+  const startHold = useCallback(() => {
+    if (committedRef.current) return;
+    holdingRef.current = true;
+    setHolding(true);
+    ensureHoldLoop();
+  }, [ensureHoldLoop]);
 
+  const stopHold = useCallback(() => {
+    holdingRef.current = false;
+    setHolding(false);
+  }, []);
+
+  // Release anywhere on the page stops the pour (pointer can leave the canvas)
+  useEffect(() => {
+    window.addEventListener('pointerup', stopHold);
+    window.addEventListener('mouseup', stopHold);
+    window.addEventListener('touchend', stopHold);
     return () => {
-      running = false;
-      if (pourRafRef.current) cancelAnimationFrame(pourRafRef.current);
+      window.removeEventListener('pointerup', stopHold);
+      window.removeEventListener('mouseup', stopHold);
+      window.removeEventListener('touchend', stopHold);
     };
-  }, [isAnimating, isPourAction]);
+  }, [stopHold]);
+
+  // Reset hold state whenever the step changes; capture the fill level the
+  // flask starts this step with (drives the live fill during the pour).
+  const stepStartFillRef = useRef(flaskState.fillLevel || 0);
+  useEffect(() => {
+    holdingRef.current = false;
+    committedRef.current = false;
+    holdRef.current = 0;
+    setHolding(false);
+    setHoldProgress(0);
+    stepStartFillRef.current = flaskState.fillLevel || 0;
+    if (holdRafRef.current) {
+      cancelAnimationFrame(holdRafRef.current);
+      holdRafRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStepIndex]);
+
+  // Cancel the loop on unmount
+  useEffect(() => () => {
+    if (holdRafRef.current) cancelAnimationFrame(holdRafRef.current);
+  }, []);
 
   // Foil descent: ramps 0 → 1 over 600 ms during cover action
   useEffect(() => {
@@ -253,23 +392,52 @@ export default function SequentialAssemblyBench({
   const label = flaskState.label || '';
   const precipitate = flaskState.precipitate;
   const foilCovered = flaskState.foilCovered || false;
+  // Working container shape (P6 moves between beaker → volumetric flask → Erlenmeyer)
+  const containerShape = flaskState.containerShape || 'erlenmeyer';
+
+  // Live fill while the pour is held: interpolate from the step's starting
+  // fill toward targetFillLevel during the pour phase (0.32–0.72). The hook's
+  // own fill animation (post-commit) never exceeds the target, so max() keeps
+  // the visual monotonic and free of double animation.
+  let displayFill = fillLevel;
+  if (isHoldPourAction && typeof targetFillLevel === 'number') {
+    const pourFrac = sub(holdProgress, 0.32, 0.72);
+    const heldFill = stepStartFillRef.current +
+      (targetFillLevel - stepStartFillRef.current) * pourFrac;
+    displayFill = Math.max(fillLevel, heldFill);
+  }
+
+  // Beaker geometry (mouth lower than the Erlenmeyer's)
+  const beakerTopY = benchY - 112;
+  const beakerLiquidH = displayFill * 104;
+  // Volumetric flask: mouth at flaskY like the Erlenmeyer; interior 150 px tall
+  const volLiquidTop = flaskY + 158 - displayFill * 150;
+  // Pour/drop target: the mouth of whichever container is active
+  const mouthY = containerShape === 'beaker' ? beakerTopY : flaskY;
 
   const precipitateLayers = precipitate
-    ? [{ type: precipitate.type, color: precipitate.color, opacity: precipitate.opacity, density: 0.65 }]
+    ? [{ type: precipitate.type, color: precipitate.color, opacity: precipitate.opacity, density: precipitate.density || 0.65 }]
     : [];
 
   // ── Step config (per-practice) ──────────────────────────────────────────────
   const practiceSteps = STEP_CONFIGS_BY_PRACTICE[practiceId] || [];
   const stepCfg = practiceSteps[Math.min(currentStepIndex, practiceSteps.length - 1)] || FALLBACK_STEP;
 
-  // ── Compute vessel position / rotation from multi-phase pour animation ─────
-  let vesselX = stepCfg.baseX;
-  let vesselY = stepCfg.baseY;
+  // Rest position: grounded vessels sit on the bench (restBottom = lowest
+  // local-y point of the vessel drawing); hovering vessels use absolute baseY.
+  const restX = stepCfg.baseX;
+  const restY = stepCfg.restBottom !== undefined
+    ? benchY - stepCfg.restBottom
+    : stepCfg.baseY;
+
+  // ── Compute vessel position / rotation from the hold-pour timeline ─────────
+  let vesselX = restX;
+  let vesselY = restY;
   let vesselRotation = 0;
   let liquidAlpha = 0.62;
 
-  if (isAnimating && isPourAction) {
-    const p = pourAnimProgress;
+  if (isHoldPourAction && holdProgress > 0) {
+    const p = holdProgress;
     // Sub-phases (mirrors PipetteBench pattern):
     // 0.00–0.18  Slide vessel from rest to near flask
     // 0.18–0.32  Tilt to pour angle
@@ -278,7 +446,6 @@ export default function SequentialAssemblyBench({
     // 0.84–1.00  Slide back to rest
     const slideIn   = easeInOut(sub(p, 0.00, 0.18));
     const tiltUp    = easeInOut(sub(p, 0.18, 0.32));
-    const _pour     = sub(p, 0.32, 0.72);  // used implicitly via pourAnimProgress range checks
     const tiltDown  = easeInOut(sub(p, 0.72, 0.84));
     const slideBack = easeInOut(sub(p, 0.84, 1.00));
 
@@ -291,12 +458,12 @@ export default function SequentialAssemblyBench({
     // right above the flask opening.
     const maxTiltRad = stepCfg.tiltAngle * Math.PI / 180;
     const spoutGoalX = flaskX - 8;
-    const spoutGoalY = flaskY - 15;
+    const spoutGoalY = mouthY - 15;
     const targetX = spoutGoalX - stepCfg.vesselH * Math.sin(maxTiltRad);
     const targetY = spoutGoalY + stepCfg.vesselH * Math.cos(maxTiltRad);
 
-    vesselX = stepCfg.baseX + (targetX - stepCfg.baseX) * moveFrac;
-    vesselY = stepCfg.baseY + (targetY - stepCfg.baseY) * moveFrac;
+    vesselX = restX + (targetX - restX) * moveFrac;
+    vesselY = restY + (targetY - restY) * moveFrac;
     vesselRotation = stepCfg.tiltAngle * tiltFrac;
     liquidAlpha = Math.max(0.18, 0.62 - tiltFrac * 0.38);
   }
@@ -306,8 +473,14 @@ export default function SequentialAssemblyBench({
   const spoutX = vesselX + stepCfg.vesselH * Math.sin(tiltRad);
   const spoutY = vesselY - stepCfg.vesselH * Math.cos(tiltRad);
 
-  const isPouringStream = isPourAction && isAnimating &&
-    pourAnimProgress > 0.34 && pourAnimProgress < 0.70;
+  // Stream shows only while pouring forward (held or committed), never while
+  // the vessel ramps back after an early release.
+  const isPouringStream = isHoldPourAction &&
+    (holding || committedRef.current) &&
+    holdProgress > 0.34 && holdProgress < 0.70;
+
+  // Glow ring feedback while the vessel approaches / pours into the flask
+  const nearTarget = isHoldPourAction && holding && holdProgress > 0.15;
 
   // Foil wrap animation: fade-in at flask position (0 → 1 opacity over 600ms)
   const foilAnimOpacity = foilDescend;
@@ -316,26 +489,19 @@ export default function SequentialAssemblyBench({
   const bodyHeight = 120;
   const neckHeight = 40;
 
-  // ── Drag interaction ────────────────────────────────────────────────────────
-  // All vessel types (pipette, cylinder, bottle, beaker, dropper, foil) are draggable
-  // EXCEPT in drop mode: the dropper is clickable instead.
-  const isDragStep = !completed && !isAnimating && !isDropStep &&
-    stepCfg.vesselType !== 'none';
+  // ── Vessel interaction ──────────────────────────────────────────────────────
+  // Pour-type steps use press-and-hold; the foil (cover) executes on click;
+  // drop mode (add_indicator) uses the click-per-drop handlers below.
+  const isVesselStep = !completed && !isAnimating && !pendingAdvance &&
+    !isDropStep && stepCfg.vesselType !== 'none';
 
-  // Vessel visual centre in canvas coords when wrapper is at (0,0)
-  const vesselCX = stepCfg.baseX;
-  const vesselCY = stepCfg.baseY - stepCfg.vesselH * 0.5;
+  const holdHandlers = (isVesselStep && isHoldPourAction) ? {
+    onPointerDown: () => setTimeout(startHold, 0),
+    onMouseEnter: (e) => setCursor(e, 'grab'),
+    onMouseLeave: (e) => setCursor(e, 'default'),
+  } : {};
 
-  // Returns true if the dragged wrapper's offset puts the vessel near the flask
-  const checkProximity = useCallback((groupPos) => {
-    const ax = vesselCX + groupPos.x;
-    const ay = vesselCY + groupPos.y;
-    return Math.hypot(ax - flaskX, ay - flaskCY) < SNAP_DISTANCE;
-  }, [vesselCX, vesselCY, flaskX, flaskCY]);
-
-  // Click-to-pour handlers (replaces drag): tap the vessel to trigger
-  // the pour animation. Parent advances state when animation completes.
-  const dragHandlers = isDragStep ? {
+  const clickHandlers = (isVesselStep && !isHoldPourAction) ? {
     onClick: () => {
       if (onExecuteStep) setTimeout(onExecuteStep, 0);
     },
@@ -345,8 +511,6 @@ export default function SequentialAssemblyBench({
     onMouseEnter: (e) => setCursor(e, 'pointer'),
     onMouseLeave: (e) => setCursor(e, 'default'),
   } : {};
-  // Suppress unused-warning for legacy proximity helpers
-  void checkProximity; void setNearTarget;
 
   // Click handlers for drop mode (add_indicator step)
   const dropClickHandlers = (isDropStep && !completed && !isDropping) ? {
@@ -369,13 +533,139 @@ export default function SequentialAssemblyBench({
           fill="#E2E8F0" cornerRadius={[4, 4, 0, 0]}
         />
 
-        {/* ── Flask (Erlenmeyer) ────────────────────────────────────────── */}
-        <Erlenmeyer
-          x={flaskX}
-          y={flaskY}
-          liquidColor={containerColor}
-          fillLevel={fillLevel}
-        />
+        {/* ── Working container: Erlenmeyer / beaker / volumetric flask ── */}
+        {/* All three are ALWAYS rendered; only the active shape is visible
+            (opacity toggle per react-konva rules). */}
+        <Group opacity={containerShape === 'erlenmeyer' ? 1 : 0} listening={false}>
+          <Erlenmeyer
+            x={flaskX}
+            y={flaskY}
+            liquidColor={containerColor}
+            fillLevel={displayFill}
+          />
+        </Group>
+
+        {/* ── Beaker 250 mL ── */}
+        <Group opacity={containerShape === 'beaker' ? 1 : 0} listening={false}>
+          {/* Liquid clipped to the beaker interior */}
+          <Group
+            clipFunc={(ctx) => {
+              ctx.beginPath();
+              ctx.moveTo(flaskX - 45, beakerTopY + 2);
+              ctx.lineTo(flaskX + 45, beakerTopY + 2);
+              ctx.lineTo(flaskX + 49, benchY - 2);
+              ctx.lineTo(flaskX - 49, benchY - 2);
+              ctx.closePath();
+            }}
+          >
+            <Rect
+              x={flaskX - 50}
+              y={benchY - 2 - beakerLiquidH}
+              width={100}
+              height={Math.max(0.01, beakerLiquidH)}
+              fill={containerColor}
+              opacity={0.85}
+            />
+          </Group>
+          {/* Meniscus */}
+          <Line
+            points={[flaskX - 46, benchY - 2 - beakerLiquidH, flaskX + 46, benchY - 2 - beakerLiquidH]}
+            stroke="#8EAAB8" strokeWidth={0.8}
+            opacity={displayFill > 0.02 ? 0.5 : 0}
+          />
+          {/* Glass body */}
+          <Line
+            points={[
+              flaskX - 48, beakerTopY,
+              flaskX + 48, beakerTopY,
+              flaskX + 52, benchY - 4,
+              flaskX + 48, benchY,
+              flaskX - 48, benchY,
+              flaskX - 52, benchY - 4,
+            ]}
+            closed
+            fill="rgba(232,244,253,0.30)"
+            stroke="#94A3B8"
+            strokeWidth={1.5}
+          />
+          {/* Rim + pour spout notch */}
+          <Line points={[flaskX - 48, beakerTopY, flaskX + 48, beakerTopY]} stroke="#94A3B8" strokeWidth={2.2} lineCap="round" />
+          <Line points={[flaskX - 48, beakerTopY, flaskX - 57, beakerTopY - 8, flaskX - 38, beakerTopY]} closed stroke="#94A3B8" strokeWidth={1.2} fill="rgba(208,216,224,0.55)" />
+          {/* Graduations */}
+          <Line points={[flaskX + 30, beakerTopY + 24, flaskX + 42, beakerTopY + 24]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
+          <Line points={[flaskX + 32, beakerTopY + 46, flaskX + 44, beakerTopY + 46]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
+          <Line points={[flaskX + 34, beakerTopY + 68, flaskX + 46, beakerTopY + 68]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
+          <Text x={flaskX + 8} y={beakerTopY + 18} text="200" fontSize={7.5} fill="#5A6F82" fontFamily="IBM Plex Mono" opacity={0.7} />
+          <Text x={flaskX + 10} y={beakerTopY + 40} text="150" fontSize={7.5} fill="#5A6F82" fontFamily="IBM Plex Mono" opacity={0.7} />
+          <Text x={flaskX + 12} y={beakerTopY + 62} text="100" fontSize={7.5} fill="#5A6F82" fontFamily="IBM Plex Mono" opacity={0.7} />
+          {/* Glass highlight */}
+          <Rect x={flaskX - 44} y={beakerTopY + 8} width={4} height={92} fill="white" opacity={0.25} cornerRadius={2} />
+        </Group>
+
+        {/* ── Volumetric flask 250 mL ── */}
+        <Group opacity={containerShape === 'volumetric' ? 1 : 0} listening={false}>
+          {/* Liquid clipped to the pear-shaped interior */}
+          <Group
+            clipFunc={(ctx) => {
+              ctx.beginPath();
+              ctx.moveTo(flaskX - 7.5, flaskY + 3);
+              ctx.lineTo(flaskX - 7.5, flaskY + 68);
+              ctx.lineTo(flaskX - 28, flaskY + 92);
+              ctx.lineTo(flaskX - 44, flaskY + 115);
+              ctx.lineTo(flaskX - 47, flaskY + 138);
+              ctx.lineTo(flaskX - 38, flaskY + 153);
+              ctx.lineTo(flaskX - 18, flaskY + 158);
+              ctx.lineTo(flaskX + 18, flaskY + 158);
+              ctx.lineTo(flaskX + 38, flaskY + 153);
+              ctx.lineTo(flaskX + 47, flaskY + 138);
+              ctx.lineTo(flaskX + 44, flaskY + 115);
+              ctx.lineTo(flaskX + 28, flaskY + 92);
+              ctx.lineTo(flaskX + 7.5, flaskY + 68);
+              ctx.lineTo(flaskX + 7.5, flaskY + 3);
+              ctx.closePath();
+            }}
+          >
+            <Rect
+              x={flaskX - 50}
+              y={volLiquidTop}
+              width={100}
+              height={Math.max(0.01, flaskY + 158 - volLiquidTop)}
+              fill={containerColor}
+              opacity={0.85}
+            />
+          </Group>
+          {/* Glass outline (smooth pear silhouette) */}
+          <Line
+            points={[
+              flaskX - 9, flaskY + 2,
+              flaskX - 9, flaskY + 68,
+              flaskX - 30, flaskY + 93,
+              flaskX - 46, flaskY + 116,
+              flaskX - 49, flaskY + 139,
+              flaskX - 40, flaskY + 154,
+              flaskX - 19, flaskY + 160,
+              flaskX + 19, flaskY + 160,
+              flaskX + 40, flaskY + 154,
+              flaskX + 49, flaskY + 139,
+              flaskX + 46, flaskY + 116,
+              flaskX + 30, flaskY + 93,
+              flaskX + 9, flaskY + 68,
+              flaskX + 9, flaskY + 2,
+            ]}
+            closed
+            tension={0.28}
+            fill="rgba(232,244,253,0.30)"
+            stroke="#94A3B8"
+            strokeWidth={1.5}
+          />
+          {/* Mouth rim */}
+          <Line points={[flaskX - 11, flaskY + 2, flaskX + 11, flaskY + 2]} stroke="#94A3B8" strokeWidth={2.2} lineCap="round" />
+          {/* Aforo mark (calibration line on the neck) */}
+          <Line points={[flaskX - 11, flaskY + 28, flaskX + 11, flaskY + 28]} stroke="#1D4ED8" strokeWidth={1.5} />
+          <Text x={flaskX + 14} y={flaskY + 23} text="250 mL" fontSize={8} fill="#1D4ED8" fontFamily="IBM Plex Mono" opacity={0.85} />
+          {/* Glass highlight on bulb */}
+          <Rect x={flaskX - 36} y={flaskY + 110} width={5} height={38} fill="white" opacity={0.25} cornerRadius={2.5} />
+        </Group>
 
         {/* ── Precipitate inside flask (always rendered, opacity-controlled) */}
         <PrecipitateEffect
@@ -430,7 +720,8 @@ export default function SequentialAssemblyBench({
           x={0}
           y={0}
           opacity={completed ? 0 : 1}
-          {...dragHandlers}
+          {...holdHandlers}
+          {...clickHandlers}
           {...dropClickHandlers}
         >
           {/* Inner group: animated position + rotation */}
@@ -638,25 +929,180 @@ export default function SequentialAssemblyBench({
                 fill="rgba(0,0,0,0.001)" />
             </Group>
 
+            {/* ─── P6 Vessels (Pureza de MgCl₂·6H₂O) ───────────────────── */}
+
+            {/* ── P6 Step 0: Sample jar with weighed white salt ────────── */}
+            <Group opacity={practiceId === 6 && currentStepIndex === 0 ? 1 : 0} listening={practiceId === 6 && currentStepIndex === 0}>
+              {/* Glass jar body (open mouth) */}
+              <Rect x={-20} y={-74} width={40} height={60}
+                fill="#EDF4FA" stroke="#8BA8B8" strokeWidth={1.5}
+                cornerRadius={[3, 3, 5, 5]} />
+              {/* White crystalline powder */}
+              <Rect x={-17} y={-44} width={34} height={27}
+                fill="#FFFFFF" opacity={0.95 * (liquidAlpha / 0.62)}
+                cornerRadius={[0, 0, 4, 4]} />
+              {/* Crystal sparkle dots */}
+              <Circle x={-8} y={-32} radius={1.5} fill="#DCE4EC" opacity={0.9} />
+              <Circle x={2} y={-27} radius={1.2} fill="#DCE4EC" opacity={0.9} />
+              <Circle x={9} y={-35} radius={1.4} fill="#DCE4EC" opacity={0.9} />
+              <Circle x={-3} y={-38} radius={1.1} fill="#DCE4EC" opacity={0.9} />
+              {/* Jar rim */}
+              <Rect x={-22} y={-77} width={44} height={5}
+                fill="#D5DEE8" stroke="#8BA8B8" strokeWidth={1} cornerRadius={2} />
+              {/* Label */}
+              <Rect x={-16} y={-68} width={32} height={16}
+                fill="#EFF6FF" opacity={0.9} />
+              <Text x={-16} y={-65} text="MgCl₂" fontSize={7.5}
+                fill="#1D4ED8" fontFamily="IBM Plex Mono" width={32} align="center" />
+              {/* Glass highlight */}
+              <Rect x={-16} y={-70} width={3} height={52}
+                fill="white" opacity={0.25} cornerRadius={1.5} />
+              {/* Hit area */}
+              <Rect x={-24} y={-82} width={48} height={82}
+                fill="rgba(0,0,0,0.001)" />
+            </Group>
+
+            {/* ── P6 Step 2: Beaker with dissolved MgCl₂ solution ──────── */}
+            <Group opacity={practiceId === 6 && currentStepIndex === 2 ? 1 : 0} listening={practiceId === 6 && currentStepIndex === 2}>
+              {/* Beaker body — slight trapezoid */}
+              <Line
+                points={[-22, -110, 24, -110, 28, 0, -26, 0]}
+                closed fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1.5}
+              />
+              {/* Colorless solution (~60% full) */}
+              <Line
+                points={[-20, -68, 22, -68, 26, -2, -24, -2]}
+                closed fill="#DAE8F4" opacity={liquidAlpha + 0.1}
+              />
+              {/* Glass highlight */}
+              <Rect x={-20} y={-106} width={3} height={98}
+                fill="white" opacity={0.18} cornerRadius={1} />
+              {/* Label */}
+              <Rect x={-18} y={-98} width={40} height={16}
+                fill="#EFF6FF" opacity={0.85} />
+              <Text x={-18} y={-95} text="MgCl₂(ac)" fontSize={7}
+                fill="#1D4ED8" fontFamily="IBM Plex Mono" width={40} align="center" />
+              {/* Rim */}
+              <Line points={[-22, -110, 24, -110]} stroke="#8BA8B8" strokeWidth={2.5} lineCap="round" />
+              {/* Pour lip notch */}
+              <Line points={[-22, -110, -31, -120, -11, -110]}
+                closed stroke="#8BA8B8" strokeWidth={1.5} fill="#D0D8E0" />
+              {/* Hit area */}
+              <Rect x={-30} y={-122} width={62} height={122}
+                fill="rgba(0,0,0,0.001)" />
+            </Group>
+
+            {/* ── P6 Step 3: Wash bottle (pizeta) — fill to the mark ───── */}
+            <Group opacity={practiceId === 6 && currentStepIndex === 3 ? 1 : 0} listening={practiceId === 6 && currentStepIndex === 3}>
+              {/* Squeeze bottle body (translucent plastic) */}
+              <Rect x={-17} y={-80} width={34} height={72}
+                fill="#F0F6FA" stroke="#94A3B8" strokeWidth={1.2}
+                cornerRadius={8} />
+              {/* Water inside */}
+              <Rect x={-14} y={-58} width={28} height={47}
+                fill="#C8E4F4" opacity={0.7} cornerRadius={6} />
+              {/* Label */}
+              <Rect x={-14} y={-70} width={28} height={14}
+                fill="#FFFFFF" opacity={0.85} />
+              <Text x={-14} y={-67} text="H₂O d." fontSize={7}
+                fill="#1D4ED8" fontFamily="IBM Plex Mono" width={28} align="center" />
+              {/* Screw cap */}
+              <Rect x={-8} y={-92} width={16} height={13}
+                fill="#2563EB" stroke="#1E40AF" strokeWidth={1} cornerRadius={2} />
+              {/* Bent dispensing tube */}
+              <Line points={[0, -92, 0, -102, 15, -108]}
+                stroke="#94A3B8" strokeWidth={2.5} lineCap="round" />
+              {/* Plastic highlight */}
+              <Rect x={-13} y={-76} width={3} height={62}
+                fill="white" opacity={0.35} cornerRadius={1.5} />
+              {/* Hit area */}
+              <Rect x={-21} y={-112} width={42} height={112}
+                fill="rgba(0,0,0,0.001)" />
+            </Group>
+
+            {/* ── P6 Step 4: Volumetric pipette 25 mL with aliquot ─────── */}
+            <Group opacity={practiceId === 6 && currentStepIndex === 4 ? 1 : 0} listening={practiceId === 6 && currentStepIndex === 4}>
+              {/* Upper stem */}
+              <Rect x={-3} y={-200} width={6} height={60}
+                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
+              {/* Central bulb */}
+              <Ellipse x={0} y={-116} radiusX={13} radiusY={26}
+                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1.2} />
+              {/* Lower stem */}
+              <Rect x={-3} y={-92} width={6} height={80}
+                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
+              {/* Tapered tip */}
+              <Line points={[-3, -12, 0, 0, 3, -12]}
+                closed fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
+              {/* Liquid (aliquot fills stems + bulb) */}
+              <Rect x={-1.5} y={-196} width={3} height={56}
+                fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+              <Ellipse x={0} y={-116} radiusX={10.5} radiusY={23.5}
+                fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+              <Rect x={-1.5} y={-92} width={3} height={86}
+                fill="#BBD9F0" opacity={liquidAlpha + 0.2} />
+              {/* Aforo ring */}
+              <Line points={[-6, -186, 6, -186]} stroke="#DC2626" strokeWidth={1.4} />
+              {/* Capacity text */}
+              <Text x={-16} y={-140} text="25" fontSize={8}
+                fill="#475569" fontFamily="IBM Plex Mono" width={32} align="center" />
+              {/* Hit area */}
+              <Rect x={-16} y={-205} width={32} height={205}
+                fill="rgba(0,0,0,0.001)" />
+            </Group>
+
+            {/* ── P6 Step 6: Dropper bottle — NET indicator ────────────── */}
+            <Group opacity={practiceId === 6 && currentStepIndex === 6 ? 1 : 0} listening={practiceId === 6 && currentStepIndex === 6}>
+              {/* Dropper bottle body */}
+              <Rect x={-11} y={-88} width={22} height={54}
+                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1.5}
+                cornerRadius={[2, 2, 4, 4]} />
+              {/* Dark blue-violet liquid — NET */}
+              <Rect x={-9} y={-62} width={18} height={28}
+                fill="#1A1A5E" opacity={liquidAlpha + 0.2}
+                cornerRadius={[0, 0, 3, 3]} />
+              {/* Glass highlight */}
+              <Rect x={-9} y={-85} width={2} height={50}
+                fill="white" opacity={0.22} cornerRadius={1} />
+              {/* Label */}
+              <Rect x={-9} y={-75} width={18} height={14}
+                fill="#E0E7FF" opacity={0.9} />
+              <Text x={-9} y={-72} text="NET" fontSize={7}
+                fill="#3730A3" fontFamily="IBM Plex Mono" width={18} align="center" />
+              {/* Neck */}
+              <Rect x={-4} y={-36} width={8} height={22}
+                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={1} />
+              {/* Rubber dropper bulb */}
+              <Rect x={-5.5} y={-37} width={11} height={11}
+                fill="#E05050" stroke="#C03030" strokeWidth={1}
+                cornerRadius={5} />
+              {/* Fine dropper tip */}
+              <Rect x={-1.5} y={-14} width={3} height={14}
+                fill="#E8F4FD" stroke="#8BA8B8" strokeWidth={0.8} />
+              {/* Hit area */}
+              <Rect x={-14} y={-95} width={28} height={95}
+                fill="rgba(0,0,0,0.001)" />
+            </Group>
+
           </Group>
         </Group>
         {/* ════════════════════════════════════════════════════════════════ */}
 
-        {/* ── Pour animation: spout → flask mouth ───────────────────────── */}
+        {/* ── Pour animation: spout → container mouth ───────────────────── */}
         <PourAnimation
           fromX={spoutX}
           fromY={spoutY}
           toX={flaskX}
-          toY={flaskY + 6}
+          toY={mouthY + 6}
           isPouring={isPouringStream}
           color={stepCfg.pourColor || '#C0D0DA'}
         />
 
-        {/* ── Drop animation: dropper tip → flask mouth (drop mode) ────── */}
+        {/* ── Drop animation: dropper tip → container mouth (drop mode) ── */}
         <DropAnimation
           x={flaskX}
-          startY={stepCfg.baseY}
-          endY={flaskY + 6}
+          startY={stepCfg.baseY ?? restY}
+          endY={mouthY + 6}
           isDropping={isDropStep && isDropping}
           color={dropColor}
         />

@@ -24,15 +24,15 @@ export const PRACTICES = [
     category: "Complejometría", difficulty: "media", implemented: true, comingSoon: false,
   },
   {
-    id: 6, number: 6, name: "Permanganimetría",
-    fullName: "Determinación de Peróxido de Hidrógeno por Permanganimetría",
-    description: "Determinación de la concentración de peróxido de hidrógeno mediante titulación con permanganato de potasio.",
-    category: "Óxido-Reducción", difficulty: "media", implemented: false, comingSoon: true,
+    id: 6, number: 6, name: "Pureza de MgCl₂·6H₂O",
+    fullName: "Determinación de la Pureza de Cloruro de Magnesio Hexahidratado por Complejometría con EDTA",
+    description: "Se pesa la sal, se disuelve y afora a 250 mL, se toma una alícuota de 25 mL y se valora el Mg²⁺ con EDTA Na₂ 0.10 M usando NET como indicador a pH 10.",
+    category: "Complejometría", difficulty: "media", implemented: true, comingSoon: false,
   },
   {
-    id: 7, number: 7, name: "Permanganimetría de Hierro",
-    fullName: "Determinación de Hierro por Permanganimetría",
-    description: "Determinación de hierro en una muestra mediante titulación con permanganato de potasio.",
+    id: 7, number: 7, name: "Permanganimetría",
+    fullName: "Determinación de Peróxido de Hidrógeno en Agua Oxigenada por Permanganimetría",
+    description: "Determinación de la concentración de peróxido de hidrógeno en agua oxigenada comercial mediante titulación con permanganato de potasio 0.10 N.",
     category: "Óxido-Reducción", difficulty: "alta", implemented: false, comingSoon: true,
   },
   {

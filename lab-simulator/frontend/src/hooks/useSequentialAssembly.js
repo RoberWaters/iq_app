@@ -37,6 +37,7 @@ const DEFAULT_FLASK = {
   precipitate: null,
   foilCovered: false,
   condenserOn: false,
+  containerShape: 'erlenmeyer', // 'erlenmeyer' | 'beaker' | 'volumetric'
 };
 
 function easeOutQuad(t) {
@@ -84,6 +85,7 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
       precipitate: visualAfter.precipitate !== undefined ? visualAfter.precipitate : prev.precipitate,
       foilCovered: visualAfter.foilCovered ?? prev.foilCovered,
       condenserOn: visualAfter.condenserOn ?? prev.condenserOn,
+      containerShape: visualAfter.containerShape ?? prev.containerShape,
     }));
   }, []);
 
@@ -128,7 +130,10 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     }
   }, [totalSteps]);
 
-  // User clicks "Continuar" to actually advance to the next step
+  // User clicks "Continuar" to actually advance to the next step.
+  // Steps may declare a `visualBefore` state: the working container changes
+  // BEFORE the step runs (e.g. P6: the target of the transfer is a new, empty
+  // volumetric flask — the previous beaker becomes the pouring vessel).
   const confirmAdvance = useCallback(() => {
     if (!pendingAdvance) return;
     setPendingAdvance(false);
@@ -136,12 +141,18 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     if (nextIndex >= totalSteps) {
       setCompleted(true);
     } else {
+      const nextStep = assemblySteps[nextIndex];
+      if (nextStep?.visualBefore) applyVisualAfter(nextStep.visualBefore);
       setCurrentStepIndex(nextIndex);
     }
-  }, [pendingAdvance, currentStepIndex, totalSteps]);
+  }, [pendingAdvance, currentStepIndex, totalSteps, assemblySteps, applyVisualAfter]);
 
-  const executeStep = useCallback(() => {
-    if (isAnimating || currentStepIndex >= totalSteps) return;
+  // opts.fillDuration — how long the flask fill animation takes for pour-type
+  // actions. Canvases that already animate the pour interactively (hold-to-pour
+  // in SequentialAssemblyBench) pass a short duration so the state change lands
+  // right after the pour instead of replaying a second slow fill.
+  const executeStep = useCallback((opts = {}) => {
+    if (isAnimating || pendingAdvance || currentStepIndex >= totalSteps) return;
 
     const step = assemblySteps[currentStepIndex];
     if (!step) return;
@@ -192,7 +203,7 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
 
     // For pour-type actions (measure_and_transfer, add_reagent, transfer), animate fill
     const targetFill = visualAfter?.fillLevel ?? flaskState.fillLevel;
-    const duration = action === 'measure_and_transfer' ? 2500 : 2500;
+    const duration = opts.fillDuration ?? 2500;
 
     animateFillTo(targetFill, visualAfter?.containerColor, visualAfter, duration);
 
@@ -201,7 +212,7 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     animTimeout.current = setTimeout(() => {
       markPending(currentStepIndex + 1);
     }, advanceDelay);
-  }, [isAnimating, currentStepIndex, totalSteps, assemblySteps, flaskState.fillLevel, applyVisualAfter, animateFillTo, markPending]);
+  }, [isAnimating, pendingAdvance, currentStepIndex, totalSteps, assemblySteps, flaskState.fillLevel, applyVisualAfter, animateFillTo, markPending]);
 
   // Complete the reflux step: apply visualAfter, stop refluxing, wait for "Continuar".
   const completeReflux = useCallback(() => {

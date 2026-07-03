@@ -401,6 +401,100 @@ def _curve_p2(recorded_vol: float, expected_vol: float, fmt: str = 'svg') -> byt
     return _fig_to_bytes(fig, fmt)
 
 
+# ── Practice 6 ────────────────────────────────────────────────────────────────
+
+def _curve_p6(recorded_vol: float, expected_vol: float, measured_value: float,
+              fmt: str = 'svg') -> bytes:
+    """
+    Complexometric titration of Mg²⁺ with EDTA 0.10 M at pH 10
+    (purity of MgCl₂·6H₂O — 25 mL aliquot of the 250 mL solution).
+    pMg = –log[Mg²⁺]  vs.  V(EDTA) in mL.
+
+    K′f(MgY²⁻) = Kf × αY4⁻ = 10^8.79 × 0.36 ≈ 2.2 × 10⁸
+
+    Before eq.:  [Mg²⁺] ≈ (n_Mg – M_EDTA·V) / (V0 + V)
+    At     eq.:  [Mg²⁺] = √([MgY] / K′f)
+    After  eq.:  [Mg²⁺] = [MgY] / (K′f · [EDTA′])
+    """
+    M_EDTA   = 0.10
+    Kf_prime = (10 ** 8.79) * 0.36         # ≈ 2.2e8
+
+    V0   = 25.0 + 10.0                     # 25 mL aliquot + 10 mL pH-10 buffer
+    V_eq = expected_vol if expected_vol > 0 else 1e-6
+    n_Mg = V_eq * M_EDTA                   # mmol of Mg²⁺ in the aliquot
+
+    V  = np.linspace(0.02, V_eq * 1.6, 3000)
+    Vt = V0 + V
+
+    before = V < V_eq - 0.005
+    at_eq  = np.abs(V - V_eq) <= 0.005
+    after  = V > V_eq + 0.005
+
+    pMg = np.empty_like(V)
+
+    # Before equivalence
+    Mg_free = np.maximum((n_Mg - M_EDTA * V[before]) / Vt[before], 1e-15)
+    pMg[before] = -np.log10(Mg_free)
+
+    # At equivalence
+    MgY_eq = n_Mg / Vt[at_eq]
+    Mg_eq  = np.sqrt(np.maximum(MgY_eq / Kf_prime, 1e-30))
+    pMg[at_eq] = -np.log10(np.maximum(Mg_eq, 1e-15))
+
+    # After equivalence
+    EDTA_exc = np.maximum((M_EDTA * V[after] - n_Mg) / Vt[after], 1e-15)
+    MgY_post = n_Mg / Vt[after]
+    Mg_post  = MgY_post / (Kf_prime * EDTA_exc)
+    pMg[after] = -np.log10(np.maximum(Mg_post, 1e-15))
+
+    pMg = np.clip(pMg, 0, 12)
+
+    # ── Plot ──────────────────────────────────────────────────────────────────
+    plt.rcParams.update(_STYLE)
+    fig, ax = plt.subplots(figsize=(8.5, 5))
+
+    ax.plot(V, pMg, color='#2563EB', lw=2.2, zorder=3,
+            label='Curva teórica')
+
+    tol = 0.3
+    ax.axvspan(V_eq - tol, V_eq + tol,
+               alpha=0.13, color='#16A34A', zorder=1,
+               label=f'Tolerancia ±{tol} mL')
+    ax.axvline(V_eq, color='#16A34A', lw=1.6, ls='-', zorder=4,
+               label=f'Punto de equivalencia  {V_eq:.2f} mL')
+    ax.axvline(recorded_vol, color='#DC2626', lw=1.6, ls='--', zorder=4,
+               label=f'Lectura del estudiante  {recorded_vol:.2f} mL')
+
+    # Equivalence point marker
+    MgY_eq_scalar = n_Mg / (V0 + V_eq)
+    Mg_eq_scalar  = np.sqrt(MgY_eq_scalar / Kf_prime)
+    pMg_eq        = float(-np.log10(max(Mg_eq_scalar, 1e-15)))
+    ax.plot(V_eq, pMg_eq, 'o', color='#16A34A',
+            ms=8, zorder=5, markeredgecolor='white', markeredgewidth=1)
+
+    y_max = float(pMg[V > V_eq * 0.1].max()) if any(V > V_eq * 0.1) else 10
+    _annotate_error(ax, recorded_vol, V_eq,
+                    y_pos=y_max * 0.92, y_tip=y_max * 0.72)
+
+    ax.set_xlabel(r'$V_{\mathrm{EDTA}}\ /\ \mathrm{mL}$', labelpad=6)
+    ax.set_ylabel(r'$\mathrm{p}[\mathrm{Mg}^{2+}]$', labelpad=6)
+    ax.set_title(
+        f'Curva de Titulación — Pureza de MgCl₂·6H₂O'
+        f'  ($m_{{\\mathrm{{muestra}}}}$ = {measured_value:.3f} g, alícuota 25 mL)\n'
+        r'$\mathrm{Mg}^{2+}\ +\ \mathrm{HY}^{3-}\ \longrightarrow\ \mathrm{MgY}^{2-}\ +\ \mathrm{H}^{+}$',
+        pad=10,
+    )
+    ax.set_xlim(0, V_eq * 1.6)
+    ax.set_ylim(0, min(y_max * 1.08, 12))
+    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator(4))
+    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(4))
+    ax.tick_params(which='minor', length=2, color='#94A3B8')
+    ax.legend(loc='upper left', framealpha=0.95)
+
+    plt.tight_layout()
+    return _fig_to_bytes(fig, fmt)
+
+
 # ── Public API ─────────────────────────────────────────────────────────────────
 
 def generate_titration_curve(practice_id: int, session_data: dict, fmt: str = 'svg') -> bytes:
@@ -422,5 +516,7 @@ def generate_titration_curve(practice_id: int, session_data: dict, fmt: str = 's
         return _curve_p4(recorded_vol, expected_vol, fmt)
     if practice_id == 5:
         return _curve_p5(recorded_vol, measured_value, fmt)
+    if practice_id == 6:
+        return _curve_p6(recorded_vol, expected_vol, measured_value, fmt)
 
     raise ValueError(f"Curva de titulación no disponible para práctica {practice_id}")

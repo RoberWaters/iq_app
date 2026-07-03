@@ -10,11 +10,20 @@ import Button from '../common/Button';
 import { INSTRUMENTS } from '../../data/catalog';
 import '../../styles/stages.css';
 
-// Sample labels for mass measurement (fat samples)
+// Sample labels for mass measurement (fat samples, solid reagents)
 const SAMPLE_LABELS = {
   'GRASA-G1': 'Grasa G1',
   'GRASA-G2': 'Grasa G2',
   'GRASA-G3': 'Grasa G3',
+  'MGCL2-6H2O': 'MgCl₂·6H₂O',
+};
+
+// Jar colors on the balance shelf (fats are cream; MgCl₂ is white crystalline)
+const SAMPLE_COLORS = {
+  'GRASA-G1': '#F5E6C8',
+  'GRASA-G2': '#F5E6C8',
+  'GRASA-G3': '#F5E6C8',
+  'MGCL2-6H2O': '#F4F6F8',
 };
 
 export default function S3_Measurement() {
@@ -53,6 +62,16 @@ export default function S3_Measurement() {
     Object.fromEntries((measurement?.sampleOptions || []).map(id => [id, massDefault]))
   );
   const mass = selectedSample ? (masses[selectedSample] ?? massDefault) : massDefault;
+
+  // TARE: zeroes the balance with the current load. The offset clears when the
+  // sample is removed, so re-placing it shows the real mass again.
+  const [tareOffset, setTareOffset] = useState(0);
+  const isTared = tareOffset !== 0;
+  const displayedMass = mass - tareOffset;
+  const handleTare = () => {
+    if (confirmed) return;
+    setTareOffset(selectedSample ? mass : 0);
+  };
   const setMassForSelected = (updater) => {
     if (!selectedSample) return;
     setMasses(prev => {
@@ -178,7 +197,7 @@ export default function S3_Measurement() {
               textAlign: 'center',
             }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
-                Masa registrada
+                {isTared && selectedSample ? 'Lectura de la balanza (neto)' : 'Masa registrada'}
               </div>
               <div style={{
                 fontFamily: 'var(--font-mono)',
@@ -186,9 +205,25 @@ export default function S3_Measurement() {
                 fontWeight: 700,
                 color: selectedSample ? 'var(--color-primary)' : '#94A3B8',
               }}>
-                {selectedSample ? `${mass.toFixed(4)} g` : '—.—— g'}
+                {selectedSample ? `${displayedMass.toFixed(4)} g` : '—.—— g'}
               </div>
             </div>
+
+            {/* Tare active notice */}
+            {!confirmed && selectedSample && isTared && (
+              <div style={{
+                padding: '10px 14px',
+                background: '#FEF3C7',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '0.85rem',
+                color: '#92400E',
+                border: '1px solid #FDE68A',
+                textAlign: 'center',
+              }}>
+                Balanza tarada (en cero). Para volver a leer la masa de la muestra,
+                retírala del plato y colócala de nuevo.
+              </div>
+            )}
 
             {/* Hint when no fat is on the pan */}
             {!confirmed && !selectedSample && (
@@ -261,10 +296,10 @@ export default function S3_Measurement() {
             ) : (
               <Button
                 onClick={handleConfirmMass}
-                disabled={!selectedSample}
+                disabled={!selectedSample || isTared}
                 style={{ width: '100%' }}
               >
-                Registrar pesada
+                {isTared ? 'Balanza tarada — sin lectura' : 'Registrar pesada'}
               </Button>
             )}
           </div>
@@ -277,13 +312,15 @@ export default function S3_Measurement() {
               samples={(measurement.sampleOptions || []).map(sId => ({
                 id: sId,
                 label: SAMPLE_LABELS[sId] || sId,
-                color: '#F5E6C8',
+                color: SAMPLE_COLORS[sId] || '#F5E6C8',
               }))}
               activeSampleId={selectedSample}
               mass={mass}
+              tareOffset={tareOffset}
               confirmed={confirmed}
               onPlaceSample={(id) => setSelectedSample(id)}
-              onRemoveSample={() => setSelectedSample(null)}
+              onRemoveSample={() => { setSelectedSample(null); setTareOffset(0); }}
+              onTare={handleTare}
             />
           </div>
         </div>

@@ -14,9 +14,12 @@ import { Stage, Layer, Group, Rect, Line, Circle, Text } from 'react-konva';
  *   samples              — [{id, label, color}]
  *   activeSampleId       — which sample is on the pan (null = empty)
  *   mass                 — current mass to display (g)
+ *   tareOffset           — grams subtracted from the display (TARE); the
+ *                          display shows mass − tareOffset and a NET flag
  *   confirmed            — disable interactions after confirm
  *   onPlaceSample(id)    — called when a sample is dropped on the pan
  *   onRemoveSample()     — called when the sample is dragged off
+ *   onTare()             — called when the TARE button is pressed
  *
  * react-konva rules:
  *   - No conditional rendering inside Layer — always render, toggle opacity
@@ -45,9 +48,11 @@ export default function AnalyticalBalance({
   samples = [],
   activeSampleId = null,
   mass = 0,
+  tareOffset = 0,
   confirmed = false,
   onPlaceSample,
   onRemoveSample,
+  onTare,
 }) {
   // ── Pan spring animation ──────────────────────────────────────────────────
   const [panOffset, setPanOffset] = useState(0);
@@ -86,19 +91,22 @@ export default function AnalyticalBalance({
   }, [activeSampleId]);
 
   // ── Display stabilization ─────────────────────────────────────────────────
+  // The display reads mass − tareOffset (net weight). Pressing TARE re-zeroes
+  // the reading with a brief flutter, like a real balance.
   const [displayText, setDisplayText] = useState('0.0000');
   const [isStabilizing, setIsStabilizing] = useState(false);
   const stabRaf = useRef(null);
   const stabTimeout = useRef(null);
   const prevActiveForDisplay = useRef(activeSampleId);
-  const prevMass = useRef(mass);
+  const prevTarget = useRef(0);
 
   useEffect(() => {
+    const target = activeSampleId ? mass - tareOffset : 0;
     const justPlaced = !prevActiveForDisplay.current && !!activeSampleId;
     const justRemoved = !!prevActiveForDisplay.current && !activeSampleId;
-    const massChanged = prevMass.current !== mass && !!activeSampleId;
+    const targetChanged = prevTarget.current !== target && !!activeSampleId;
     prevActiveForDisplay.current = activeSampleId;
-    prevMass.current = mass;
+    prevTarget.current = target;
 
     if (stabRaf.current) cancelAnimationFrame(stabRaf.current);
     if (stabTimeout.current) clearTimeout(stabTimeout.current);
@@ -112,8 +120,7 @@ export default function AnalyticalBalance({
       return;
     }
 
-    const target = mass;
-    const duration = justPlaced ? 1400 : massChanged ? 400 : 0;
+    const duration = justPlaced ? 1400 : targetChanged ? 400 : 0;
 
     if (duration === 0) {
       setDisplayText(target.toFixed(4));
@@ -159,7 +166,7 @@ export default function AnalyticalBalance({
       if (stabRaf.current) cancelAnimationFrame(stabRaf.current);
       if (stabTimeout.current) clearTimeout(stabTimeout.current);
     };
-  }, [activeSampleId, mass]);
+  }, [activeSampleId, mass, tareOffset]);
 
   // ── Drag proximity state ──────────────────────────────────────────────────
   const [nearPan, setNearPan] = useState(false);
@@ -475,13 +482,35 @@ export default function AnalyticalBalance({
           fill={isStabilizing ? '#40E870' : '#30D860'}
           opacity={isStabilizing ? 0.5 : 0.9}
         />
+        {/* NET flag — visible while a tare is active */}
+        <Text
+          x={displayX + 4} y={displayY + displayH - 11}
+          text="NET" fontSize={6.5} fontFamily="IBM Plex Mono"
+          fill="#F0C040"
+          opacity={tareOffset !== 0 && !!activeSampleId ? 0.95 : 0}
+        />
 
         {/* ── Control buttons ────────────────────────────────────────── */}
-        <Rect x={bodyX + bodyW - 62} y={bodyY + bodyH - 22} width={24} height={12}
-          fill="#4A4A5A" cornerRadius={3} stroke="#3A3A4A" strokeWidth={1} />
-        <Text x={bodyX + bodyW - 62} y={bodyY + bodyH - 20} text="TARE"
-          fontSize={6} fill="#C0C0D0" fontFamily="IBM Plex Mono"
-          width={24} align="center" />
+        {/* TARE — functional: zeroes the display with the current load */}
+        <Group
+          onClick={() => { if (!confirmed && onTare) setTimeout(onTare, 0); }}
+          onTap={() => { if (!confirmed && onTare) setTimeout(onTare, 0); }}
+          onMouseEnter={(e) => !confirmed && setCursor(e, 'pointer')}
+          onMouseLeave={(e) => setCursor(e, 'default')}
+        >
+          {/* Generous invisible hit area around the small button */}
+          <Rect x={bodyX + bodyW - 68} y={bodyY + bodyH - 28} width={36} height={24}
+            fill="rgba(0,0,0,0.001)" />
+          <Rect x={bodyX + bodyW - 62} y={bodyY + bodyH - 22} width={24} height={12}
+            fill={tareOffset !== 0 ? '#5A5A70' : '#4A4A5A'}
+            cornerRadius={3}
+            stroke={tareOffset !== 0 ? '#F0C040' : '#3A3A4A'}
+            strokeWidth={1} />
+          <Text x={bodyX + bodyW - 62} y={bodyY + bodyH - 20} text="TARE"
+            fontSize={6} fill={tareOffset !== 0 ? '#F0D080' : '#C0C0D0'}
+            fontFamily="IBM Plex Mono"
+            width={24} align="center" />
+        </Group>
         <Rect x={bodyX + bodyW - 34} y={bodyY + bodyH - 22} width={24} height={12}
           fill="#4A4A5A" cornerRadius={3} stroke="#3A3A4A" strokeWidth={1} />
         <Text x={bodyX + bodyW - 34} y={bodyY + bodyH - 20} text="ON"
@@ -513,11 +542,12 @@ export default function AnalyticalBalance({
           x={chamberX} y={chamberY - 18}
           text={
             confirmed ? 'Pesada registrada'
+            : activeSampleId && tareOffset !== 0 ? 'Tara activa — retira y vuelve a colocar la muestra'
             : activeSampleId ? 'Arrastra fuera para retirar'
             : 'Arrastra una muestra al plato'
           }
           fontSize={9.5} fontFamily="IBM Plex Sans"
-          fill={confirmed ? '#16A34A' : '#3B82F6'}
+          fill={confirmed ? '#16A34A' : activeSampleId && tareOffset !== 0 ? '#B45309' : '#3B82F6'}
           width={chamberW} align="center"
           opacity={0.85}
         />

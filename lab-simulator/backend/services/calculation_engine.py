@@ -38,7 +38,14 @@ def validate_student_calculation(practice_id, recorded_volume, measured_value, s
     tolerance = calc["tolerance"]
 
     # Calculate correct result based on student's actual recorded volume
-    if practice_id == 5:
+    if practice_id == 6:
+        # MgCl₂·6H₂O purity: %P = (V_EDTA × M_EDTA × PM × FD) / (m_muestra × 1000) × 100
+        # recorded_volume = V_EDTA in mL; measured_value = sample mass in g
+        M_EDTA = 0.10
+        PM_sal = 203.33   # g/mol MgCl₂·6H₂O
+        FD = 10           # dilution factor: 250 mL flask / 25 mL aliquot
+        correct = (recorded_volume * M_EDTA * PM_sal * FD) / (measured_value * 1000) * 100
+    elif practice_id == 5:
         M_EDTA = 0.01
         PM_CaCO3 = 100.09
         correct = (recorded_volume * M_EDTA * PM_CaCO3 * 1000) / measured_value

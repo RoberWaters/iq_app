@@ -120,4 +120,9 @@ const useSimulatorStore = create((set) => ({
   }),
 }));
 
+// Dev-only: expose the store for browser-driven testing/debugging
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  window.__simStore = useSimulatorStore;
+}
+
 export default useSimulatorStore;

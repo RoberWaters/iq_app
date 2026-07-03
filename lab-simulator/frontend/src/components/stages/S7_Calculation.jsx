@@ -4,7 +4,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import useSimulatorStore from '../../store/useSimulatorStore';
 import * as api from '../../api/client';
-import { calculatePractice2, calculatePractice3, calculatePractice4, calculatePractice5 } from '../../utils/chemistryCalculations';
+import { calculatePractice2, calculatePractice3, calculatePractice4, calculatePractice5, calculatePractice6 } from '../../utils/chemistryCalculations';
 import CalculationForm from '../ui/CalculationForm';
 import Button from '../common/Button';
 import '../../styles/stages.css';
@@ -14,6 +14,7 @@ const formulaMap = {
   3: calculatePractice3,
   4: calculatePractice4,
   5: calculatePractice5,
+  6: calculatePractice6,
 };
 
 function LatexFormula({ latex }) {

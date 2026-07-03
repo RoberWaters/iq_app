@@ -872,6 +872,8 @@ const ACTION_LABELS = {
   add_reagent: 'Agregar reactivo',
   add_indicator: 'Agregar indicador',
   measure_with_bottle: 'Medir y agregar',
+  transfer: 'Transferir',
+  measure_and_transfer: 'Medir y transferir',
 };
 
 const ANIMATING_LABELS = {
@@ -883,6 +885,8 @@ const ANIMATING_LABELS = {
   add_reagent: 'Agregando reactivo...',
   add_indicator: 'Añadiendo indicador...',
   measure_with_bottle: 'Vertiendo al matraz...',
+  transfer: 'Transfiriendo...',
+  measure_and_transfer: 'Transfiriendo...',
 };
 
 function getActionLabel(action) {
@@ -934,8 +938,9 @@ function SequentialAssemblyView({
   const bottleTarget = currentStep?.volume || 10;
 
   // Fill/drain increments scale with cylinder capacity
-  const fillIncrement = bottleCapacity <= 10 ? 0.05 : bottleCapacity >= 100 ? 0.8 : 0.2;
-  const drainIncrement = bottleCapacity <= 10 ? 0.05 : bottleCapacity >= 100 ? 1.0 : 0.3;
+  // (large cylinders pour fast so measuring ~150 mL is not tedious)
+  const fillIncrement = bottleCapacity <= 10 ? 0.05 : bottleCapacity >= 100 ? 2.0 : 0.2;
+  const drainIncrement = bottleCapacity <= 10 ? 0.05 : bottleCapacity >= 100 ? 2.5 : 0.3;
 
   // ── Phase 1: Fill cylinder (hold bottle on canvas) ────────────
   const startBottleFill = useCallback(() => {
@@ -1481,7 +1486,7 @@ function SequentialAssemblyView({
                   </div>
                 )}
 
-                {/* Drag-based steps — hint directs to canvas */}
+                {/* Hold-to-pour steps — hint directs to canvas */}
                 {!['attach_condenser', 'cool', 'reflux', 'add_indicator', 'measure_with_bottle'].includes(currentStep.action) && !pendingAdvance && (
                   <div style={{
                     padding: '10px 14px',
@@ -1491,7 +1496,9 @@ function SequentialAssemblyView({
                     fontSize: '0.85rem',
                     color: '#1D4ED8',
                   }}>
-                    Haz clic sobre el reactivo en el canvas para verter →
+                    {currentStep.action === 'cover'
+                      ? 'Haz clic sobre el papel aluminio en el canvas para colocar →'
+                      : 'Mantén presionado el instrumento en el canvas para verter; suéltalo antes de terminar para cancelar →'}
                   </div>
                 )}
 
@@ -1566,6 +1573,9 @@ function SequentialAssemblyView({
               liquidColor={currentStep?.liquidColor || '#B8D8E8'}
               sampleName={currentStep?.bottleLabel || 'Agua\nDestilada'}
               showFlask={true}
+              flaskShape={currentStep?.flaskShape || 'erlenmeyer'}
+              flaskLabel={currentStep?.flaskLabel || 'Matraz 100 mL'}
+              flaskContentLabel={flaskState?.label || ''}
               flaskFillLevel={computedFlaskFill}
               flaskLiquidColor={currentStep?.visualAfter?.containerColor || '#DCE8F5'}
               isDraining={cylinderDraining}
@@ -1575,6 +1585,7 @@ function SequentialAssemblyView({
               precipitate={currentStep?.visualAfter?.precipitate || null}
               precipitateProgress={drainFraction}
               existingPrecipitate={flaskState?.precipitate || null}
+              existingPrecipitateFade={currentStep?.dissolvesPrecipitate ? drainFraction : 0}
               foilCovered={flaskState?.foilCovered || false}
             />
           ) : assemblyMode === 'reflux' && isIndicatorStep ? (
@@ -1625,12 +1636,14 @@ function SequentialAssemblyView({
               currentStepIndex={currentStepIndex}
               currentAction={currentStep?.action || ''}
               completed={completed}
-              onExecuteStep={handleExecuteStep}
+              pendingAdvance={pendingAdvance}
+              targetFillLevel={currentStep?.visualAfter?.fillLevel ?? null}
+              onExecuteStep={() => executeStep({ fillDuration: 700 })}
               practiceId={practiceId}
               isDropStep={isDropStep}
               isDropping={isDropping}
               onAddDrop={addDrop}
-              dropColor="#C07808"
+              dropColor={currentStep?.dropColor || '#C07808'}
             />
           )}
         </div>

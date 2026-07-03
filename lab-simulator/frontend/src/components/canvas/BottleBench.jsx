@@ -41,6 +41,11 @@ export default function BottleBench({
   showFlask = false,
   flaskFillLevel = 0.08,
   flaskLiquidColor = '#DCE8F5',
+  flaskShape = 'erlenmeyer',        // 'erlenmeyer' | 'beaker'
+  flaskLabel = 'Matraz 100 mL',
+  flaskContentLabel = '10 mL\nmuestra',
+  // Existing precipitate dissolves as the pour progresses (0 → no fade, 1 → gone)
+  existingPrecipitateFade = 0,
   // Drain (cylinder → flask) props
   isDraining = false,
   // Canvas interaction callbacks
@@ -99,6 +104,10 @@ export default function BottleBench({
   // ── Flask geometry (matches Erlenmeyer component defaults) ────
   const flaskTotalH = 160; // 120 body + 40 neck
   const flaskMouthY = benchY - flaskTotalH;
+  // Beaker variant: shorter, open cylinder — mouth sits lower
+  const beakerTopY = benchY - 112;
+  const beakerLiquidH = flaskFillLevel * 104;
+  const flaskPourTargetY = flaskShape === 'beaker' ? beakerTopY : flaskMouthY;
 
   // ── Bottle tilt animation (bottle → cylinder) ─────────────────
   const [tiltProgress, setTiltProgress] = useState(0);
@@ -245,7 +254,7 @@ export default function BottleBench({
   // Slide cylinder toward flask during tilt so spout reaches flask mouth
   const maxCylTiltRad = cylMaxTiltDeg * Math.PI / 180;
   const spoutGoalX = flaskCenterX - 25;
-  const spoutGoalY = flaskMouthY - 18;
+  const spoutGoalY = flaskPourTargetY - 18;
   const cylSlideX = spoutGoalX - cylX - cylTotalH * Math.sin(maxCylTiltRad);
   const cylSlideY = spoutGoalY - benchY + cylTotalH * Math.cos(maxCylTiltRad);
   const cylAnimX = cylX + cylTiltProgress * cylSlideX;
@@ -273,14 +282,64 @@ export default function BottleBench({
           fill="#E2E8F0" cornerRadius={[4, 4, 0, 0]}
         />
 
-        {/* ── FLASK (Erlenmeyer component, always rendered) ───── */}
+        {/* ── FLASK (Erlenmeyer or beaker, always rendered) ───── */}
         <Group opacity={showFlask ? 1 : 0}>
-          <Erlenmeyer
-            x={flaskCenterX}
-            y={flaskMouthY}
-            fillLevel={flaskFillLevel}
-            liquidColor={flaskLiquidColor}
-          />
+          <Group opacity={flaskShape === 'erlenmeyer' ? 1 : 0}>
+            <Erlenmeyer
+              x={flaskCenterX}
+              y={flaskMouthY}
+              fillLevel={flaskFillLevel}
+              liquidColor={flaskLiquidColor}
+            />
+          </Group>
+
+          {/* Beaker variant (P6 dissolution step) */}
+          <Group opacity={flaskShape === 'beaker' ? 1 : 0}>
+            {/* Liquid clipped to beaker interior */}
+            <Group
+              clipFunc={(ctx) => {
+                ctx.beginPath();
+                ctx.moveTo(flaskCenterX - 45, beakerTopY + 2);
+                ctx.lineTo(flaskCenterX + 45, beakerTopY + 2);
+                ctx.lineTo(flaskCenterX + 49, benchY - 2);
+                ctx.lineTo(flaskCenterX - 49, benchY - 2);
+                ctx.closePath();
+              }}
+            >
+              <Rect
+                x={flaskCenterX - 50}
+                y={benchY - 2 - beakerLiquidH}
+                width={100}
+                height={Math.max(0.01, beakerLiquidH)}
+                fill={flaskLiquidColor}
+                opacity={0.85}
+              />
+            </Group>
+            {/* Glass body */}
+            <Line
+              points={[
+                flaskCenterX - 48, beakerTopY,
+                flaskCenterX + 48, beakerTopY,
+                flaskCenterX + 52, benchY - 4,
+                flaskCenterX + 48, benchY,
+                flaskCenterX - 48, benchY,
+                flaskCenterX - 52, benchY - 4,
+              ]}
+              closed
+              fill="rgba(232,244,253,0.30)"
+              stroke="#94A3B8"
+              strokeWidth={1.5}
+            />
+            {/* Rim + pour spout */}
+            <Line points={[flaskCenterX - 48, beakerTopY, flaskCenterX + 48, beakerTopY]} stroke="#94A3B8" strokeWidth={2.2} lineCap="round" />
+            <Line points={[flaskCenterX - 48, beakerTopY, flaskCenterX - 57, beakerTopY - 8, flaskCenterX - 38, beakerTopY]} closed stroke="#94A3B8" strokeWidth={1.2} fill="rgba(208,216,224,0.55)" />
+            {/* Graduations */}
+            <Line points={[flaskCenterX + 30, beakerTopY + 24, flaskCenterX + 42, beakerTopY + 24]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
+            <Line points={[flaskCenterX + 32, beakerTopY + 46, flaskCenterX + 44, beakerTopY + 46]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
+            <Line points={[flaskCenterX + 34, beakerTopY + 68, flaskCenterX + 46, beakerTopY + 68]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
+            {/* Glass highlight */}
+            <Rect x={flaskCenterX - 44} y={beakerTopY + 8} width={4} height={92} fill="white" opacity={0.25} cornerRadius={2} />
+          </Group>
 
           {/* Precipitate mound — existing from previous steps + growing from current drain */}
           <PrecipitateEffect
@@ -289,11 +348,12 @@ export default function BottleBench({
             width={140 * 0.7}
             height={120}
             layers={[
-              // Existing precipitate from previous steps (always at full values)
+              // Existing precipitate from previous steps. Fades out while the
+              // current pour dissolves it (P6: salt dissolving in water).
               ...(existingPrecipitate ? [{
                 type: existingPrecipitate.type || 'granular',
                 color: existingPrecipitate.color || '#FFFFFF',
-                opacity: existingPrecipitate.opacity || 0.8,
+                opacity: (existingPrecipitate.opacity || 0.8) * Math.max(0, 1 - existingPrecipitateFade),
                 density: existingPrecipitate.density || 0.65,
               }] : []),
               // New precipitate growing during current drain
@@ -316,10 +376,10 @@ export default function BottleBench({
 
           {/* Flask label */}
           <Text
-            x={flaskCenterX - 50}
+            x={flaskCenterX - 60}
             y={benchY + 3}
-            width={100}
-            text="Matraz 100 mL"
+            width={120}
+            text={flaskLabel}
             fontSize={10}
             fill="#64748B"
             fontFamily="IBM Plex Sans"
@@ -328,10 +388,10 @@ export default function BottleBench({
 
           {/* Flask content label */}
           <Text
-            x={flaskCenterX - 35}
+            x={flaskCenterX - 45}
             y={benchY - 25}
-            width={70}
-            text="10 mL\nmuestra"
+            width={90}
+            text={flaskContentLabel}
             fontSize={9}
             fill="#64748B"
             fontFamily="IBM Plex Sans"
@@ -666,7 +726,7 @@ export default function BottleBench({
           fromX={cylSpoutWorldX}
           fromY={cylSpoutWorldY}
           toX={flaskCenterX}
-          toY={flaskMouthY + 5}
+          toY={flaskPourTargetY + 5}
           isPouring={cylPourActive}
           color={liquidColor}
         />

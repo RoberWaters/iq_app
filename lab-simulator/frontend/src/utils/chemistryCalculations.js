@@ -71,6 +71,19 @@ export function calculatePractice5(vEdta, vMuestra) {
 }
 
 /**
+ * Calculate practice 6 result: % purity of MgCl₂·6H₂O
+ * Formula: %P = (V_EDTA × M_EDTA × PM × FD) / (m_muestra × 1000) × 100
+ * @param {number} vEdta - EDTA volume in mL (from burette)
+ * @param {number} mMuestra - Sample mass in g
+ */
+export function calculatePractice6(vEdta, mMuestra) {
+  const M_EDTA = 0.10;   // mol/L
+  const PM_sal = 203.33; // g/mol MgCl₂·6H₂O
+  const FD = 10;         // 250 mL flask / 25 mL aliquot
+  return (vEdta * M_EDTA * PM_sal * FD) / (mMuestra * 1000) * 100;
+}
+
+/**
  * Calculate percent error between student result and correct result
  */
 export function calculatePercentError(studentResult, correctResult) {
