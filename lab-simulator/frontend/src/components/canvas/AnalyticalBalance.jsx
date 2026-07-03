@@ -2,23 +2,26 @@ import { useState, useEffect, useRef } from 'react';
 import { Stage, Layer, Group, Rect, Line, Circle, Text } from 'react-konva';
 
 /**
- * Interactive analytical balance with drag-and-drop samples.
+ * Interactive analytical balance with drag-and-drop weighing paper and samples.
  *
- * Samples sit on a shelf at the left. The student drags one onto the
- * weighing pan. Once placed, the pan dips with a spring animation and
- * the display stabilizes. The sample can be dragged off (back to shelf)
- * and replaced — mass is preserved by the parent.
+ * Real weighing workflow: the student first drags the weighing paper (papel
+ * de pesada) onto the pan — the display shows the paper's mass. Pressing TARE
+ * zeroes the display (NET flag). Only then can a sample be dropped on the
+ * paper; the display reads the sample's net mass. Dropping a sample on the
+ * bare pan bounces back with a hint.
  *
  * Props:
  *   width, height        — canvas size
  *   samples              — [{id, label, color}]
  *   activeSampleId       — which sample is on the pan (null = empty)
- *   mass                 — current mass to display (g)
- *   tareOffset           — grams subtracted from the display (TARE); the
- *                          display shows mass − tareOffset and a NET flag
+ *   vesselOnPan          — weighing paper is on the pan
+ *   displayMass          — value the display should read (parent computes gross − tare)
+ *   tareActive           — a tare offset is in effect (NET flag, button styling)
  *   confirmed            — disable interactions after confirm
  *   onPlaceSample(id)    — called when a sample is dropped on the pan
  *   onRemoveSample()     — called when the sample is dragged off
+ *   onPlaceVessel()      — called when the weighing paper is dropped on the pan
+ *   onRemoveVessel()     — called when the weighing paper is dragged off
  *   onTare()             — called when the TARE button is pressed
  *
  * react-konva rules:
@@ -47,27 +50,33 @@ export default function AnalyticalBalance({
   height = 370,
   samples = [],
   activeSampleId = null,
-  mass = 0,
-  tareOffset = 0,
+  vesselOnPan = false,
+  displayMass = 0,
+  tareActive = false,
   confirmed = false,
   onPlaceSample,
   onRemoveSample,
+  onPlaceVessel,
+  onRemoveVessel,
   onTare,
 }) {
+  // How many things sit on the pan — drives the dip animation and the
+  // display stabilization flutter.
+  const loadCount = (vesselOnPan ? 1 : 0) + (activeSampleId ? 1 : 0);
+
   // ── Pan spring animation ──────────────────────────────────────────────────
   const [panOffset, setPanOffset] = useState(0);
   const panRaf = useRef(null);
-  const prevActive = useRef(activeSampleId);
+  const prevLoad = useRef(loadCount);
 
   useEffect(() => {
-    const wasOn = !!prevActive.current;
-    const isOn = !!activeSampleId;
-    prevActive.current = activeSampleId;
-    if (wasOn === isOn) return;
+    const prev = prevLoad.current;
+    prevLoad.current = loadCount;
+    if (prev === loadCount) return;
 
-    const dir = isOn ? 1 : -1;
+    const dir = loadCount > prev ? 1 : -1;
     const maxDisp = 12;
-    const restOffset = isOn ? 2 : 0;
+    const restOffset = loadCount > 0 ? 2 : 0;
     const duration = 900;
     let start = null;
     let running = true;
@@ -77,41 +86,38 @@ export default function AnalyticalBalance({
       if (!start) start = ts;
       const t = Math.min(1, (ts - start) / duration);
       const elastic = easeOutElastic(t);
-      if (dir === 1) {
-        setPanOffset(maxDisp * (1 - elastic) + restOffset * elastic);
-      } else {
-        setPanOffset(-maxDisp * (1 - elastic));
-      }
+      setPanOffset(dir * maxDisp * (1 - elastic) + restOffset * elastic);
       if (t < 1) panRaf.current = requestAnimationFrame(frame);
     };
 
     if (panRaf.current) cancelAnimationFrame(panRaf.current);
     panRaf.current = requestAnimationFrame(frame);
     return () => { running = false; if (panRaf.current) cancelAnimationFrame(panRaf.current); };
-  }, [activeSampleId]);
+  }, [loadCount]);
 
   // ── Display stabilization ─────────────────────────────────────────────────
-  // The display reads mass − tareOffset (net weight). Pressing TARE re-zeroes
-  // the reading with a brief flutter, like a real balance.
+  // The display converges to displayMass with a brief flutter when a load is
+  // added/removed or the target changes (tare press, slider), like a real
+  // balance settling.
   const [displayText, setDisplayText] = useState('0.0000');
   const [isStabilizing, setIsStabilizing] = useState(false);
   const stabRaf = useRef(null);
   const stabTimeout = useRef(null);
-  const prevActiveForDisplay = useRef(activeSampleId);
+  const prevLoadForDisplay = useRef(loadCount);
   const prevTarget = useRef(0);
 
   useEffect(() => {
-    const target = activeSampleId ? mass - tareOffset : 0;
-    const justPlaced = !prevActiveForDisplay.current && !!activeSampleId;
-    const justRemoved = !!prevActiveForDisplay.current && !activeSampleId;
-    const targetChanged = prevTarget.current !== target && !!activeSampleId;
-    prevActiveForDisplay.current = activeSampleId;
+    const target = loadCount > 0 ? displayMass : 0;
+    const justPlaced = loadCount > prevLoadForDisplay.current;
+    const justRemoved = loadCount < prevLoadForDisplay.current;
+    const targetChanged = prevTarget.current !== target;
+    prevLoadForDisplay.current = loadCount;
     prevTarget.current = target;
 
     if (stabRaf.current) cancelAnimationFrame(stabRaf.current);
     if (stabTimeout.current) clearTimeout(stabTimeout.current);
 
-    if (!activeSampleId) {
+    if (loadCount === 0) {
       setDisplayText('0.0000');
       setIsStabilizing(justRemoved);
       if (justRemoved) {
@@ -120,7 +126,7 @@ export default function AnalyticalBalance({
       return;
     }
 
-    const duration = justPlaced ? 1400 : targetChanged ? 400 : 0;
+    const duration = justPlaced ? 1400 : (justRemoved || targetChanged) ? 400 : 0;
 
     if (duration === 0) {
       setDisplayText(target.toFixed(4));
@@ -166,10 +172,13 @@ export default function AnalyticalBalance({
       if (stabRaf.current) cancelAnimationFrame(stabRaf.current);
       if (stabTimeout.current) clearTimeout(stabTimeout.current);
     };
-  }, [activeSampleId, mass, tareOffset]);
+  }, [loadCount, displayMass]);
 
-  // ── Drag proximity state ──────────────────────────────────────────────────
+  // ── Drag proximity + "place the paper first" hint ─────────────────────────
   const [nearPan, setNearPan] = useState(false);
+  const [needVesselHint, setNeedVesselHint] = useState(false);
+  const hintTimeout = useRef(null);
+  useEffect(() => () => { if (hintTimeout.current) clearTimeout(hintTimeout.current); }, []);
 
   // ── Layout constants (responsive to canvas size) ─────────────────────────
   const benchY = height - 16;
@@ -178,6 +187,7 @@ export default function AnalyticalBalance({
   const shelfX = 55;
   const shelfStartY = 70;
   const shelfGap = 72;
+  const vesselHomeY = shelfStartY + samples.length * shelfGap;
 
   // Balance — centered in right portion of canvas
   const balCX = Math.min(width * 0.62, width - 110);
@@ -201,17 +211,25 @@ export default function AnalyticalBalance({
   const displayX = balCX - displayW / 2;
   const displayY = bodyY + 14;
 
-  // ── Home positions for each sample ────────────────────────────────────────
+  // ── Home positions ────────────────────────────────────────────────────────
   const getHomePos = (sampleId) => {
     if (sampleId === activeSampleId) {
-      return { x: panCX, y: panY - 6 };
+      return { x: panCX, y: panY - 8 };
     }
     const idx = samples.findIndex(s => s.id === sampleId);
     return { x: shelfX, y: shelfStartY + idx * shelfGap };
   };
 
-  // ── Drag handlers ─────────────────────────────────────────────────────────
-  const handleDragMove = (e, _sampleId) => {
+  const flashNeedVesselHint = () => {
+    setTimeout(() => {
+      setNeedVesselHint(true);
+      if (hintTimeout.current) clearTimeout(hintTimeout.current);
+      hintTimeout.current = setTimeout(() => setNeedVesselHint(false), 2600);
+    }, 0);
+  };
+
+  // ── Sample drag handlers ──────────────────────────────────────────────────
+  const handleDragMove = (e) => {
     const pos = e.target.position();
     const dist = Math.hypot(pos.x - panCX, pos.y - panBaseY);
     setNearPan(dist < SNAP_DISTANCE);
@@ -233,14 +251,22 @@ export default function AnalyticalBalance({
         if (onRemoveSample) setTimeout(onRemoveSample, 0);
       } else {
         // Snap back to pan
-        e.target.position({ x: panCX, y: panY - 6 });
+        e.target.position({ x: panCX, y: panY - 8 });
         e.target.getLayer()?.batchDraw();
       }
     } else if (!activeSampleId && dist < SNAP_DISTANCE) {
-      // Place on pan
-      e.target.position({ x: panCX, y: panY - 6 });
-      e.target.getLayer()?.batchDraw();
-      if (onPlaceSample) setTimeout(() => onPlaceSample(sampleId), 0);
+      if (vesselOnPan) {
+        // Place on the weighing paper
+        e.target.position({ x: panCX, y: panY - 8 });
+        e.target.getLayer()?.batchDraw();
+        if (onPlaceSample) setTimeout(() => onPlaceSample(sampleId), 0);
+      } else {
+        // No paper on the pan — bounce back and hint
+        const home = getHomePos(sampleId);
+        e.target.position(home);
+        e.target.getLayer()?.batchDraw();
+        flashNeedVesselHint();
+      }
     } else {
       // Snap back to shelf
       const home = getHomePos(sampleId);
@@ -249,9 +275,50 @@ export default function AnalyticalBalance({
     }
   };
 
+  // ── Weighing paper drag handlers ──────────────────────────────────────────
+  // The paper is locked under the sample: not draggable while a sample is on it.
+  const vesselDraggable = !confirmed && !activeSampleId;
+
+  const handleVesselDragEnd = (e) => {
+    const pos = e.target.position();
+    const dist = Math.hypot(pos.x - panCX, pos.y - panBaseY);
+
+    setNearPan(false);
+
+    if (vesselOnPan) {
+      if (dist > SNAP_DISTANCE) {
+        e.target.position({ x: shelfX, y: vesselHomeY });
+        e.target.getLayer()?.batchDraw();
+        if (onRemoveVessel) setTimeout(onRemoveVessel, 0);
+      } else {
+        e.target.position({ x: panCX, y: panY - 2 });
+        e.target.getLayer()?.batchDraw();
+      }
+    } else if (dist < SNAP_DISTANCE) {
+      e.target.position({ x: panCX, y: panY - 2 });
+      e.target.getLayer()?.batchDraw();
+      if (onPlaceVessel) setTimeout(onPlaceVessel, 0);
+    } else {
+      e.target.position({ x: shelfX, y: vesselHomeY });
+      e.target.getLayer()?.batchDraw();
+    }
+  };
+
   // ── Leveling bubble ───────────────────────────────────────────────────────
   const bubbleX = bodyX + 22;
   const bubbleY = bodyY + bodyH - 14;
+
+  // ── Instruction hint (guided TARE workflow) ───────────────────────────────
+  const hintText = confirmed ? 'Pesada registrada'
+    : needVesselHint ? 'Coloca primero el papel de pesada'
+    : !vesselOnPan ? 'Arrastra el papel de pesada al plato'
+    : !tareActive && !activeSampleId ? 'Presiona TARE para tarar el papel'
+    : !activeSampleId ? 'Arrastra una muestra al plato'
+    : 'Arrastra la muestra fuera para retirarla';
+  const hintColor = confirmed ? '#16A34A'
+    : needVesselHint ? '#DC2626'
+    : vesselOnPan && !tareActive && !activeSampleId ? '#B45309'
+    : '#3B82F6';
 
   return (
     <Stage width={width} height={height}>
@@ -262,11 +329,11 @@ export default function AnalyticalBalance({
           fill="#E2E8F0" cornerRadius={[4, 4, 0, 0]} />
 
         {/* ══════════════════════════════════════════════════════════════
-            SHELF AREA (left side)
+            SHELF AREA (left side) — samples + weighing paper slot
         ══════════════════════════════════════════════════════════════ */}
 
         {/* Shelf background */}
-        <Rect x={8} y={40} width={100} height={samples.length * shelfGap + 16}
+        <Rect x={8} y={40} width={100} height={samples.length * shelfGap + 60}
           fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1}
           cornerRadius={6} />
 
@@ -284,6 +351,11 @@ export default function AnalyticalBalance({
             opacity={i > 0 ? 1 : 0}
           />
         ))}
+        {/* Divider above the weighing-paper slot */}
+        <Line
+          points={[16, vesselHomeY - 12, 100, vesselHomeY - 12]}
+          stroke="#E2E8F0" strokeWidth={1}
+        />
 
         {/* ══════════════════════════════════════════════════════════════
             BALANCE (right side)
@@ -368,12 +440,53 @@ export default function AnalyticalBalance({
           fill="#3B82F6" opacity={nearPan ? 0.14 : 0} listening={false} />
 
         {/* ══════════════════════════════════════════════════════════════
+            WEIGHING PAPER (draggable; rendered under the samples)
+        ══════════════════════════════════════════════════════════════ */}
+        <Group
+          x={vesselOnPan ? panCX : shelfX}
+          y={vesselOnPan ? panY - 2 : vesselHomeY}
+          draggable={vesselDraggable}
+          onDragMove={handleDragMove}
+          onDragEnd={handleVesselDragEnd}
+          onMouseEnter={(e) => vesselDraggable && setCursor(e, 'grab')}
+          onMouseLeave={(e) => setCursor(e, 'default')}
+          onDragStart={(e) => setCursor(e, 'grabbing')}
+        >
+          {/* Hit area */}
+          <Rect x={-30} y={-16} width={60} height={44}
+            fill="rgba(0,0,0,0.001)" />
+
+          {/* Paper boat */}
+          <Line
+            points={[-22, 6, -16, -6, 16, -6, 22, 6]}
+            closed fill="#FCFCF4" stroke="#C8C8B8" strokeWidth={1}
+          />
+          {/* Inner fold highlight */}
+          <Line
+            points={[-16, -6, -11, 3, 11, 3, 16, -6]}
+            closed fill="#FFFFFF" opacity={0.55}
+          />
+          {/* Base shadow line */}
+          <Line
+            points={[-19, 6, 19, 6]}
+            stroke="#E0E0D4" strokeWidth={0.8}
+          />
+
+          {/* Label */}
+          <Text x={-32} y={12} text="Papel de pesada"
+            fontSize={8.5} fill={vesselOnPan ? '#1D4ED8' : '#64748B'}
+            fontFamily="IBM Plex Sans" fontStyle={vesselOnPan ? 'bold' : 'normal'}
+            width={64} align="center"
+            opacity={vesselOnPan ? 0 : 1} />
+        </Group>
+
+        {/* ══════════════════════════════════════════════════════════════
             DRAGGABLE SAMPLES (always rendered, opacity-toggled)
         ══════════════════════════════════════════════════════════════ */}
         {samples.map((sample, i) => {
           const isOnPan = sample.id === activeSampleId;
           const homeX = isOnPan ? panCX : shelfX;
-          const homeY = isOnPan ? panY - 6 : shelfStartY + i * shelfGap;
+          const homeY = isOnPan ? panY - 8 : shelfStartY + i * shelfGap;
           const canDrag = !confirmed && (
             (isOnPan) ||
             (!activeSampleId)
@@ -387,7 +500,7 @@ export default function AnalyticalBalance({
               x={homeX}
               y={homeY}
               draggable={canDrag}
-              onDragMove={(e) => handleDragMove(e, sample.id)}
+              onDragMove={handleDragMove}
               onDragEnd={(e) => handleDragEnd(e, sample.id)}
               onMouseEnter={(e) => canDrag && setCursor(e, 'grab')}
               onMouseLeave={(e) => setCursor(e, 'default')}
@@ -398,18 +511,7 @@ export default function AnalyticalBalance({
               <Rect x={-30} y={-24} width={60} height={55}
                 fill="rgba(0,0,0,0.001)" />
 
-              {/* Weighing paper / boat */}
-              <Line
-                points={[-24, 8, -20, -4, 20, -4, 24, 8]}
-                closed fill="#FAFAF5" stroke="#D0D0C0" strokeWidth={1}
-              />
-              {/* Paper shadow */}
-              <Line
-                points={[-22, 8, 22, 8]}
-                stroke="#E0E0D8" strokeWidth={0.8}
-              />
-
-              {/* Fat/grease sample blob */}
+              {/* Sample blob (fat / crystalline solid) */}
               <Line
                 points={[
                   -12, 2,
@@ -427,7 +529,7 @@ export default function AnalyticalBalance({
                 stroke="#C8B090"
                 strokeWidth={0.8}
               />
-              {/* Fat highlight */}
+              {/* Highlight */}
               <Line
                 points={[-4, -6, 2, -8, 6, -5, 2, -3]}
                 closed fill="white" opacity={0.3}
@@ -487,7 +589,7 @@ export default function AnalyticalBalance({
           x={displayX + 4} y={displayY + displayH - 11}
           text="NET" fontSize={6.5} fontFamily="IBM Plex Mono"
           fill="#F0C040"
-          opacity={tareOffset !== 0 && !!activeSampleId ? 0.95 : 0}
+          opacity={tareActive ? 0.95 : 0}
         />
 
         {/* ── Control buttons ────────────────────────────────────────── */}
@@ -502,12 +604,12 @@ export default function AnalyticalBalance({
           <Rect x={bodyX + bodyW - 68} y={bodyY + bodyH - 28} width={36} height={24}
             fill="rgba(0,0,0,0.001)" />
           <Rect x={bodyX + bodyW - 62} y={bodyY + bodyH - 22} width={24} height={12}
-            fill={tareOffset !== 0 ? '#5A5A70' : '#4A4A5A'}
+            fill={tareActive ? '#5A5A70' : '#4A4A5A'}
             cornerRadius={3}
-            stroke={tareOffset !== 0 ? '#F0C040' : '#3A3A4A'}
+            stroke={tareActive ? '#F0C040' : '#3A3A4A'}
             strokeWidth={1} />
           <Text x={bodyX + bodyW - 62} y={bodyY + bodyH - 20} text="TARE"
-            fontSize={6} fill={tareOffset !== 0 ? '#F0D080' : '#C0C0D0'}
+            fontSize={6} fill={tareActive ? '#F0D080' : '#C0C0D0'}
             fontFamily="IBM Plex Mono"
             width={24} align="center" />
         </Group>
@@ -539,17 +641,12 @@ export default function AnalyticalBalance({
 
         {/* ── Instruction hint ───────────────────────────────────────── */}
         <Text
-          x={chamberX} y={chamberY - 18}
-          text={
-            confirmed ? 'Pesada registrada'
-            : activeSampleId && tareOffset !== 0 ? 'Tara activa — retira y vuelve a colocar la muestra'
-            : activeSampleId ? 'Arrastra fuera para retirar'
-            : 'Arrastra una muestra al plato'
-          }
+          x={chamberX - 20} y={chamberY - 18}
+          text={hintText}
           fontSize={9.5} fontFamily="IBM Plex Sans"
-          fill={confirmed ? '#16A34A' : activeSampleId && tareOffset !== 0 ? '#B45309' : '#3B82F6'}
-          width={chamberW} align="center"
-          opacity={0.85}
+          fill={hintColor}
+          width={chamberW + 40} align="center"
+          opacity={0.9}
         />
 
       </Layer>

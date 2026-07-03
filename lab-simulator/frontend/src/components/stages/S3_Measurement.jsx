@@ -63,14 +63,21 @@ export default function S3_Measurement() {
   );
   const mass = selectedSample ? (masses[selectedSample] ?? massDefault) : massDefault;
 
-  // TARE: zeroes the balance with the current load. The offset clears when the
-  // sample is removed, so re-placing it shows the real mass again.
+  // TARE workflow: the student places the weighing paper on the pan, presses
+  // TARE (display zeroes with the paper's mass), then adds the sample — the
+  // display then reads the net sample mass. "Registrar pesada" only unlocks
+  // when the balance was tared with the paper alone (net reading = sample mass).
+  const VESSEL_MASS = 0.5231; // g — papel de pesada
+  const [vesselOn, setVesselOn] = useState(false);
   const [tareOffset, setTareOffset] = useState(0);
+  const grossMass = (vesselOn ? VESSEL_MASS : 0) + (selectedSample ? mass : 0);
+  const displayedMass = grossMass - tareOffset;
   const isTared = tareOffset !== 0;
-  const displayedMass = mass - tareOffset;
+  const isProperlyTared = vesselOn && tareOffset === VESSEL_MASS;
+  const taredOverVessel = isTared && tareOffset > VESSEL_MASS;
   const handleTare = () => {
     if (confirmed) return;
-    setTareOffset(selectedSample ? mass : 0);
+    setTareOffset(grossMass);
   };
   const setMassForSelected = (updater) => {
     if (!selectedSample) return;
@@ -163,7 +170,7 @@ export default function S3_Measurement() {
   };
 
   const handleConfirmMass = async () => {
-    if (!selectedSample) return;
+    if (!selectedSample || !isProperlyTared) return;
     try {
       await api.updateMeasurement(sessionId, mass, measurement?.unit || 'g', selectedSample);
       setMeasurement(mass, measurement?.unit || 'g');
@@ -197,7 +204,7 @@ export default function S3_Measurement() {
               textAlign: 'center',
             }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
-                {isTared && selectedSample ? 'Lectura de la balanza (neto)' : 'Masa registrada'}
+                {selectedSample ? (isProperlyTared ? 'Masa neta de la muestra' : 'Lectura de la balanza') : 'Masa registrada'}
               </div>
               <div style={{
                 fontFamily: 'var(--font-mono)',
@@ -209,36 +216,33 @@ export default function S3_Measurement() {
               </div>
             </div>
 
-            {/* Tare active notice */}
-            {!confirmed && selectedSample && isTared && (
-              <div style={{
-                padding: '10px 14px',
-                background: '#FEF3C7',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '0.85rem',
-                color: '#92400E',
-                border: '1px solid #FDE68A',
-                textAlign: 'center',
-              }}>
-                Balanza tarada (en cero). Para volver a leer la masa de la muestra,
-                retírala del plato y colócala de nuevo.
-              </div>
-            )}
-
-            {/* Hint when no fat is on the pan */}
-            {!confirmed && !selectedSample && (
-              <div style={{
-                padding: '10px 14px',
-                background: '#FEF3C7',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '0.85rem',
-                color: '#92400E',
-                border: '1px solid #FDE68A',
-                textAlign: 'center',
-              }}>
-                Arrastra una grasa desde la repisa «Muestras» al plato de la balanza para poder pesar.
-              </div>
-            )}
+            {/* Guided TARE workflow hints */}
+            {!confirmed && (() => {
+              const hint = !vesselOn
+                ? 'Coloca el papel de pesada en el plato. Toda pesada analítica se hace sobre papel o charola, nunca directamente sobre el plato.'
+                : taredOverVessel
+                ? `La balanza se taró con la muestra encima — la lectura no es la masa de la muestra. ${selectedSample ? 'Retira la muestra y presiona' : 'Presiona'} TARE de nuevo con solo el papel en el plato.`
+                : !isTared && selectedSample
+                ? 'La lectura incluye el papel de pesada (masa bruta). Retira la muestra, presiona TARE con solo el papel, y colócala de nuevo.'
+                : !isTared
+                ? 'Presiona TARE en la balanza para poner el display en cero con el papel de pesada.'
+                : !selectedSample
+                ? 'Balanza tarada. Arrastra una muestra desde la repisa «Muestras» al papel de pesada.'
+                : null;
+              return hint ? (
+                <div style={{
+                  padding: '10px 14px',
+                  background: '#FEF3C7',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.85rem',
+                  color: '#92400E',
+                  border: '1px solid #FDE68A',
+                  textAlign: 'center',
+                }}>
+                  {hint}
+                </div>
+              ) : null;
+            })()}
 
             {/* Slider */}
             {!confirmed && selectedSample && (
@@ -296,10 +300,10 @@ export default function S3_Measurement() {
             ) : (
               <Button
                 onClick={handleConfirmMass}
-                disabled={!selectedSample || isTared}
+                disabled={!selectedSample || !isProperlyTared}
                 style={{ width: '100%' }}
               >
-                {isTared ? 'Balanza tarada — sin lectura' : 'Registrar pesada'}
+                {selectedSample && !isProperlyTared ? 'Tara pendiente — sin lectura neta' : 'Registrar pesada'}
               </Button>
             )}
           </div>
@@ -315,11 +319,14 @@ export default function S3_Measurement() {
                 color: SAMPLE_COLORS[sId] || '#F5E6C8',
               }))}
               activeSampleId={selectedSample}
-              mass={mass}
-              tareOffset={tareOffset}
+              vesselOnPan={vesselOn}
+              displayMass={displayedMass}
+              tareActive={isTared}
               confirmed={confirmed}
               onPlaceSample={(id) => setSelectedSample(id)}
-              onRemoveSample={() => { setSelectedSample(null); setTareOffset(0); }}
+              onRemoveSample={() => setSelectedSample(null)}
+              onPlaceVessel={() => setVesselOn(true)}
+              onRemoveVessel={() => { setVesselOn(false); setTareOffset(0); }}
               onTare={handleTare}
             />
           </div>

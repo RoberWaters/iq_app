@@ -31,7 +31,7 @@ PRACTICE_6 = {
         "range": [4.500, 5.500],   # g
         "unit": "g",
         "label": "Masa de MgCl₂·6H₂O (balanza analítica)",
-        "instruction": "Pesar aproximadamente 5 g de cloruro de magnesio hexahidratado en la balanza analítica. La masa exacta se usará en el cálculo de pureza.",
+        "instruction": "Coloca el papel de pesada en la balanza, tárala (TARE) y pesa aproximadamente 5 g de cloruro de magnesio hexahidratado. La masa neta exacta se usará en el cálculo de pureza.",
         "sampleOptions": ["MGCL2-6H2O"],
         "sampleLabel": "Coloca la muestra en la balanza:",
     },

@@ -31,7 +31,7 @@ PRACTICE_2 = {
         "range": [0.850, 1.150],   # g
         "unit": "g",
         "label": "Masa de grasa (balanza analítica)",
-        "instruction": "Pesar aproximadamente 1 g de la grasa seleccionada en la balanza analítica. La masa exacta se usará en el cálculo.",
+        "instruction": "Coloca el papel de pesada en la balanza, tárala (TARE) y pesa aproximadamente 1 g de la grasa seleccionada. La masa neta exacta se usará en el cálculo.",
         "sampleOptions": ["GRASA-G1", "GRASA-G2", "GRASA-G3"],
         "sampleLabel": "Selecciona la grasa a analizar:",
     },
