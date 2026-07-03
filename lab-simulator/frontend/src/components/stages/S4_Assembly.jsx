@@ -1638,6 +1638,7 @@ function SequentialAssemblyView({
               completed={completed}
               pendingAdvance={pendingAdvance}
               targetFillLevel={currentStep?.visualAfter?.fillLevel ?? null}
+              targetPrecipitate={currentStep?.visualAfter?.precipitate ?? null}
               onExecuteStep={() => executeStep({ fillDuration: 700 })}
               practiceId={practiceId}
               isDropStep={isDropStep}

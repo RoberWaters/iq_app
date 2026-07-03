@@ -230,6 +230,9 @@ export default function SequentialAssemblyBench({
   // Fill level the flask reaches when the current step completes (drives the
   // live fill while the student holds the pour)
   targetFillLevel = null,
+  // Precipitate the current step will deposit (visualAfter.precipitate) —
+  // grown progressively during the pour instead of appearing at commit
+  targetPrecipitate = null,
   // Drop mode props (for add_indicator steps)
   isDropStep = false,
   isDropping = false,
@@ -419,8 +422,20 @@ export default function SequentialAssemblyBench({
   // Pour/drop target: the mouth of whichever container is active
   const mouthY = containerShape === 'beaker' ? beakerTopY : flaskY;
 
-  const precipitateLayers = precipitate
-    ? [{ type: precipitate.type, color: precipitate.color, opacity: precipitate.opacity, density: precipitate.density || 0.65 }]
+  // Live precipitate growth while the pour is held: when this step deposits a
+  // precipitate the flask doesn't have yet (P6 salt into the beaker, P4 AgCl),
+  // the mound accumulates with the pour instead of popping in at commit. The
+  // same 0.32–0.72 window as displayFill keeps solid and liquid in sync; an
+  // early release shrinks it back along with the fill.
+  const pourFrac = isHoldPourAction ? sub(holdProgress, 0.32, 0.72) : 0;
+  const pendingPrecipitate = (!precipitate && targetPrecipitate && pourFrac > 0)
+    ? targetPrecipitate
+    : null;
+  const precipGrowth = precipitate ? 1 : pourFrac;
+
+  const precipSource = precipitate || pendingPrecipitate;
+  const precipitateLayers = precipSource
+    ? [{ type: precipSource.type, color: precipSource.color, opacity: precipSource.opacity, density: precipSource.density || 0.65 }]
     : [];
 
   // ── Step config (per-practice) ──────────────────────────────────────────────
@@ -702,15 +717,29 @@ export default function SequentialAssemblyBench({
           <Rect x={flaskX - 36} y={flaskY + 110} width={5} height={38} fill="white" opacity={0.25} cornerRadius={2.5} />
         </Group>
 
-        {/* ── Precipitate inside flask (always rendered, opacity-controlled) */}
-        <PrecipitateEffect
-          x={flaskX}
-          y={flaskY + neckHeight}
-          width={bodyWidth * 0.7}
-          height={bodyHeight}
-          layers={precipitateLayers}
-          visible={precipitateLayers.length > 0}
-        />
+        {/* ── Precipitate inside flask (always rendered, opacity-controlled).
+            The clip reveals the mound bottom-up as precipGrowth advances, so
+            poured solid accumulates as a thin wide layer that thickens —
+            instead of the full mound appearing at once. At growth 1 the clip
+            covers the whole flask interior (no visual effect). */}
+        <Group
+          clipFunc={(ctx) => {
+            const pBottom = flaskY + neckHeight + bodyHeight + 4;
+            const clipH = precipGrowth >= 1
+              ? bodyHeight + 60
+              : bodyHeight * 0.35 * precipGrowth;
+            ctx.rect(flaskX - bodyWidth, pBottom - clipH, bodyWidth * 2, clipH + 4);
+          }}
+        >
+          <PrecipitateEffect
+            x={flaskX}
+            y={flaskY + neckHeight}
+            width={bodyWidth * 0.7}
+            height={bodyHeight}
+            layers={precipitateLayers}
+            visible={precipitateLayers.length > 0}
+          />
+        </Group>
 
         {/* ── Permanent foil cover (after cover step completes) ──────────── */}
         <FoilCover
