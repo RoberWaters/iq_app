@@ -1,13 +1,15 @@
 import Button from '../common/Button';
 import useTitration from '../../hooks/useTitration';
+import useTitrationStore from '../../store/useTitrationStore';
 
 export default function TitrationControls({ onRecord }) {
   const {
-    volumeAdded, currentColor, maxBuretteVolume,
+    volumeAdded, visibleColor, maxBuretteVolume,
     handleDrop, handleFine, startStream, stopStream,
     isDropping,
     fineVolume, dropVolume, streamVolume,
   } = useTitration();
+  const isStirring = useTitrationStore((s) => s.stirrerOn && s.stirBarInFlask);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -29,15 +31,52 @@ export default function TitrationControls({ onRecord }) {
           </Button>
         </div>
         <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
-          <Button
-            onMouseDown={startStream}
-            onMouseUp={stopStream}
-            onMouseLeave={stopStream}
-            variant="primary"
-            style={{ flex: 1 }}
+          {/* Native button + pointer events: works with mouse, touch and pen, and
+              pointer capture guarantees the release is seen even if the finger
+              slides off. (Not the shared motion Button: whileTap swallows mouseup.) */}
+          <button
+            type="button"
+            className="stream-button"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              // Capture is best-effort: it must never prevent the stream from starting.
+              try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+              startStream();
+            }}
+            onPointerUp={stopStream}
+            onPointerCancel={stopStream}
+            onLostPointerCapture={stopStream}
+            onKeyDown={(e) => {
+              if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                e.preventDefault();
+                startStream();
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') stopStream();
+            }}
+            onBlur={stopStream}
+            onContextMenu={(e) => e.preventDefault()}
+            aria-pressed={isDropping}
+            title="Mantén presionado para dejar correr el titulante"
+            style={{
+              flex: 1,
+              padding: '10px 20px',
+              fontSize: '0.95rem',
+              fontWeight: 500,
+              border: 'none',
+              borderRadius: 'var(--radius-md)',
+              background: isDropping ? '#1D4ED8' : 'var(--color-primary)',
+              color: '#fff',
+              cursor: 'pointer',
+              touchAction: 'none',
+              userSelect: 'none',
+              transform: isDropping ? 'scale(0.98)' : 'none',
+              transition: 'background 0.15s, transform 0.1s',
+            }}
           >
-            {isDropping ? 'Agregando...' : `Chorro (${streamVolume.toFixed(2)} mL)`}
-          </Button>
+            {isDropping ? 'Agregando...' : `Chorro (${streamVolume.toFixed(2)} mL) — mantener`}
+          </button>
         </div>
 
         <div style={{
@@ -66,14 +105,20 @@ export default function TitrationControls({ onRecord }) {
         boxShadow: 'var(--shadow-sm)',
         border: '1px solid var(--color-border)',
       }}>
-        <h3 style={{ fontSize: '1rem', marginBottom: '12px' }}>Color de la solución</h3>
+        <h3 style={{ fontSize: '1rem', marginBottom: '12px' }}>Color observado</h3>
         <div style={{
           width: '100%', height: '50px',
           borderRadius: 'var(--radius-md)',
-          background: currentColor,
-          opacity: 0.8,
+          background: visibleColor,
+          opacity: 0.85,
           border: '1px solid var(--color-border)',
+          transition: 'background 0.4s ease',
         }} />
+        {!isStirring && volumeAdded > 0 && (
+          <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
+            Sin agitar, el color no es homogéneo: enciende el agitador para ver el color real de la mezcla.
+          </p>
+        )}
       </div>
 
       {/* Record button */}

@@ -34,7 +34,8 @@ export default function StirringEffect({
   const intensityRef = useRef(0);
 
   const totalHeight = neckHeight + bodyHeight;
-  const liquidTopOffset = totalHeight * (1 - fillLevel);
+  // fillLevel is a fraction of the BODY (matches LiquidFill), not neck+body.
+  const liquidTopOffset = neckHeight + bodyHeight * (1 - fillLevel);
   const liquidSurfaceY = y + liquidTopOffset;
 
   const halfBody = bodyWidth / 2;

@@ -8,19 +8,36 @@ import Button from '../common/Button';
 import * as api from '../../api/client';
 import '../../styles/stages.css';
 
-// Placement grid: items get arranged in rows on the table
-function nextPosition(existingItems, canvasWidth) {
-  const itemW = 120;
-  const itemH = 140;
+// Placement grid: items stand ON the table top (a trapezoid from 55 % to 92 % of
+// the canvas height, see ui/LabBench) in a back row and a front row; overflow
+// rows stack behind. Must match LabBench's ITEM_W / foot offset.
+const ITEM_W = 120;
+const ITEM_FOOT_Y = 114; // y of the ground shadow inside a bench item
+function nextPosition(existingItems, { width, height }) {
   const padX = 8;
-  const padY = 6;
-  const startX = 30;
-  const startY = 20;
-  const cols = Math.max(1, Math.floor((canvasWidth - startX * 2 + padX) / (itemW + padX)));
+  const topY = height * 0.55;
+  const botY = height * 0.92;
+  const left = width * 0.12 + 10;
+  const right = width * 0.88 - 10;
+  const cols = Math.max(1, Math.floor((right - left + padX) / (ITEM_W + padX)));
   const n = existingItems.length;
   const col = n % cols;
   const row = Math.floor(n / cols);
-  return { x: startX + col * (itemW + padX), y: startY + row * (itemH + padY) };
+  // Row 0 = back of the table, row 1 = front edge, then rows behind the table.
+  const baseline = row === 0 ? topY + (botY - topY) * 0.32
+    : row === 1 ? topY + (botY - topY) * 0.9
+      : topY - 10 - (row - 2) * 120;
+  // Center the grid on the table instead of hugging the left edge.
+  const gridWidth = cols * ITEM_W + (cols - 1) * padX;
+  const startX = left + Math.max(0, (right - left - gridWidth) / 2);
+  return { x: startX + col * (ITEM_W + padX), y: baseline - ITEM_FOOT_Y };
+}
+
+// Backend validation messages carry catalog IDs ("Faltan reactivos: KSCN-008M");
+// show the material names the student actually sees on the shelf instead.
+const ALL_ITEMS = { ...INSTRUMENTS, ...DISTRACTORS, ...REAGENTS };
+function prettifyIds(message) {
+  return String(message).replace(/\b[A-Z0-9]+(?:-[A-Z0-9]+)+\b/g, (id) => ALL_ITEMS[id]?.name || id);
 }
 
 export default function S2_MaterialSetup() {
@@ -36,7 +53,10 @@ export default function S2_MaterialSetup() {
   const [verified, setVerified] = useState(false);
   // Track items on the bench canvas: { id, name, kind, x, y }
   const [benchItems, setBenchItems] = useState([]);
-  const benchWidthRef = useRef(700);
+  // Real canvas size, reported by LabBench's ResizeObserver (used to be a
+  // constant 700 px, so the grid ignored the actual bench width).
+  const benchSizeRef = useRef({ width: 700, height: 620 });
+  const handleBenchResize = useCallback((size) => { benchSizeRef.current = size; }, []);
 
   // Alternative groups: the student picks exactly ONE option per group
   // (e.g. P3: one volumetric pipette of 10, 20 or 25 mL).
@@ -84,24 +104,30 @@ export default function S2_MaterialSetup() {
 
   // Add item (from click or drop)
   const handleAdd = useCallback((id, kind, x, y) => {
+    // Read the live store state (not the render closure): two quick clicks in a
+    // row used to see stale selections and stack items on the same spot.
+    const store = useSimulatorStore.getState();
     const alreadySelected = kind === 'instrument'
-      ? selectedInstruments.includes(id)
-      : selectedReagents.includes(id);
+      ? store.selectedInstruments.includes(id)
+      : store.selectedReagents.includes(id);
     if (alreadySelected) return;
 
     // Toggle in store
     if (kind === 'instrument') toggleInstrument(id);
     else toggleReagent(id);
 
-    // Add to bench canvas
-    const pos = (x != null && y != null)
-      ? { x, y }
-      : nextPosition(benchItems, benchWidthRef.current);
+    // Add to bench canvas — position computed from the latest item list
     const info = getItemInfo(id);
-    setBenchItems((prev) => [...prev, { id, name: info.name, kind, iconKey: info.iconKey, ...pos }]);
+    setBenchItems((prev) => {
+      if (prev.some((item) => item.id === id)) return prev;
+      const pos = (x != null && y != null)
+        ? { x, y }
+        : nextPosition(prev, benchSizeRef.current);
+      return [...prev, { id, name: info.name, kind, iconKey: info.iconKey, ...pos }];
+    });
     setVerified(false);
     setErrors([]);
-  }, [selectedInstruments, selectedReagents, toggleInstrument, toggleReagent, benchItems, getItemInfo]);
+  }, [toggleInstrument, toggleReagent, getItemInfo]);
 
   // Add from sidebar click
   const handleAddFromStand = useCallback((id, kind) => {
@@ -131,7 +157,9 @@ export default function S2_MaterialSetup() {
 
   const handleVerify = async () => {
     try {
-      const result = await api.updateMaterials(sessionId, selectedInstruments, selectedReagents);
+      // Live store state, so a selection made just before clicking is included.
+      const { selectedInstruments: inst, selectedReagents: reag } = useSimulatorStore.getState();
+      const result = await api.updateMaterials(sessionId, inst, reag);
       if (result.materials_correct) {
         setMaterialsCorrect(true);
         setVerified(true);
@@ -139,7 +167,7 @@ export default function S2_MaterialSetup() {
       } else {
         setMaterialsCorrect(false);
         setVerified(false);
-        setErrors(result.errors || ['La selección de materiales no es correcta']);
+        setErrors((result.errors || ['La selección de materiales no es correcta']).map(prettifyIds));
       }
     } catch (e) {
       setErrors([e.message]);
@@ -189,6 +217,7 @@ export default function S2_MaterialSetup() {
             onAddFromDrop={handleAddFromDrop}
             onRemove={handleRemove}
             onMoveItem={handleMoveItem}
+            onResize={handleBenchResize}
           />
 
           {errors.length > 0 && (

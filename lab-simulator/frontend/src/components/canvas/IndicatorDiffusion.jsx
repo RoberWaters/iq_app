@@ -51,7 +51,9 @@ export default function IndicatorDiffusion({
   }, [opacity > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totalHeight = neckHeight + bodyHeight;
-  const liquidTopOffset = totalHeight * (1 - fillLevel);
+  // Same convention as LiquidFill: fillLevel is a fraction of the BODY (the neck
+  // holds no liquid). Using neck+body here put the plumes above the surface.
+  const liquidTopOffset = neckHeight + bodyHeight * (1 - fillLevel);
   const liquidSurfaceY = y + liquidTopOffset;
   const flaskBottomY = y + totalHeight;
   const liquidDepth = flaskBottomY - liquidSurfaceY;
@@ -105,8 +107,20 @@ export default function IndicatorDiffusion({
   const streakMidX = x + Math.sin(t * 0.55 + 1) * 4;
   const streakMidY = plumeMidY + Math.cos(t * 0.45) * 3;
 
+  // Clip every plume to the liquid volume (conical body below the surface), so
+  // dye can never be drawn in the empty neck or outside the glass.
+  const clipLiquid = (ctx) => {
+    const topHalf = getHalfWidthAtY(liquidSurfaceY) - 2;
+    ctx.beginPath();
+    ctx.moveTo(x - topHalf, liquidSurfaceY);
+    ctx.lineTo(x + topHalf, liquidSurfaceY);
+    ctx.lineTo(x + halfBody - 2, flaskBottomY - 2);
+    ctx.lineTo(x - halfBody + 2, flaskBottomY - 2);
+    ctx.closePath();
+  };
+
   return (
-    <Group opacity={opacity} listening={false}>
+    <Group opacity={opacity} listening={false} clipFunc={clipLiquid}>
       {/* Main central plume — mid-depth, largest */}
       <Circle
         x={p2x}

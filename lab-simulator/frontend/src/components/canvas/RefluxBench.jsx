@@ -9,7 +9,7 @@ import DropAnimation from './DropAnimation';
  *
  * Enhanced visuals:
  * - Condenser installation: animated descent with clamp and water line connection.
- * - Reflux: Bunsen burner flame, liquid bubbles, vapor rising into condenser,
+ * - Reflux: hot plate glowing under the flask, liquid bubbles, vapor rising into condenser,
  *   condensate dripping back, water flow particles in condenser jacket.
  *
  * react-konva rules:
@@ -20,6 +20,9 @@ import DropAnimation from './DropAnimation';
  */
 
 const SNAP_DISTANCE = 110;
+// Horizontal distance from the condenser axis to the support-stand rod. Must
+// clear the flask body (half-width 70) and the hot plate (half-width 88).
+const STAND_ROD_DX = 98;
 
 function setCursor(e, cursor) {
   try {
@@ -276,9 +279,10 @@ export default function RefluxBench({
     };
   });
 
-  // Bunsen burner flame
+  // Hot plate heat flicker; the plate top is where the flask base rests
+  // (Erlenmeyer: 40 px neck + 120 px body below the mouth at flaskY).
   const flameFlicker = isRefluxing ? Math.sin(t * 8) * 0.08 + Math.sin(t * 13) * 0.04 : 0;
-  const burnerBaseY = flaskY + 148;
+  const plateTopY = flaskY + 160;
   const burnerX = flaskX;
 
   // Status label
@@ -560,63 +564,55 @@ export default function RefluxBench({
         <Rect x={0} y={benchY} width={width} height={24} fill="#E2E8F0" cornerRadius={[4, 4, 0, 0]} />
 
         {/* ════════════════════════════════════════════════════════════════
-            Bunsen Burner (always rendered, opacity-toggled)
+            Hot plate under the flask (always rendered, opacity-toggled).
+            The flask stands on the bench, so the old Bunsen burner ended up
+            drawn INSIDE the flask body; a heating plate sits where the flask
+            actually rests and glows while refluxing.
         ════════════════════════════════════════════════════════════════ */}
-        <Group opacity={isRefluxing || (currentAction === 'reflux') ? 1 : 0}>
-          {/* Burner base */}
+        <Group opacity={isRefluxing || (currentAction === 'reflux') ? 1 : 0} listening={false}>
+          {/* Plate body */}
           <Rect
-            x={burnerX - 22} y={burnerBaseY}
-            width={44} height={8}
-            fill="#606060" stroke="#404040" strokeWidth={1}
+            x={burnerX - 88} y={plateTopY}
+            width={176} height={benchY - plateTopY + 10}
+            fill="#475569" stroke="#334155" strokeWidth={1}
+            cornerRadius={[3, 3, 2, 2]}
+          />
+          {/* Front panel stripe */}
+          <Rect
+            x={burnerX - 84} y={plateTopY + 7}
+            width={168} height={benchY - plateTopY - 1}
+            fill="#334155" cornerRadius={2}
+          />
+          {/* Ceramic top — glows red-orange while heating */}
+          <Rect
+            x={burnerX - 84} y={plateTopY - 2}
+            width={168} height={5}
+            fill={isRefluxing ? '#F97316' : '#CBD5E1'}
+            opacity={isRefluxing ? 0.75 + flameFlicker : 1}
             cornerRadius={2}
           />
-          {/* Burner tube */}
+          {/* Heat glow spreading under the flask base */}
           <Rect
-            x={burnerX - 6} y={burnerBaseY - 55}
-            width={12} height={55}
-            fill="#707070" stroke="#505050" strokeWidth={1}
+            x={burnerX - 74} y={plateTopY - 9}
+            width={148} height={9}
+            fillLinearGradientStartPoint={{ x: 0, y: 9 }}
+            fillLinearGradientEndPoint={{ x: 0, y: 0 }}
+            fillLinearGradientColorStops={[0, 'rgba(249,115,22,0.45)', 1, 'rgba(249,115,22,0)']}
+            opacity={isRefluxing ? 0.7 + flameFlicker * 2 : 0}
           />
-          {/* Air intake holes */}
-          <Circle x={burnerX - 3} y={burnerBaseY - 18} radius={2} fill="#404040" opacity={0.6} />
-          <Circle x={burnerX + 3} y={burnerBaseY - 18} radius={2} fill="#404040" opacity={0.6} />
-          {/* Gas inlet tube (side) */}
-          <Rect
-            x={burnerX + 6} y={burnerBaseY - 10}
-            width={22} height={5}
-            fill="#707070" stroke="#505050" strokeWidth={0.8}
-            cornerRadius={1}
-          />
-
-          {/* ── Flame ─────────────────────────────────────────────────── */}
-          {/* Outer flame (blue/orange edges) */}
+          {/* Pilot light + temperature knob */}
+          <Circle x={burnerX - 70} y={plateTopY + 13} radius={2.5} fill={isRefluxing ? '#EF4444' : '#64748B'} />
+          <Circle x={burnerX + 66} y={plateTopY + 13} radius={5} fill="#1E293B" stroke="#94A3B8" strokeWidth={1} />
           <Line
-            points={[
-              burnerX, burnerBaseY - 55 - 50 - flameFlicker * 120,
-              burnerX - 14 - flameFlicker * 20, burnerBaseY - 55 - 8,
-              burnerX + 14 + flameFlicker * 20, burnerBaseY - 55 - 8,
-            ]}
-            closed fill="#3B82F6"
-            opacity={isRefluxing ? 0.35 + flameFlicker * 0.5 : 0}
+            points={[burnerX + 66, plateTopY + 13, burnerX + 69, plateTopY + 9]}
+            stroke="#E2E8F0" strokeWidth={1.2} lineCap="round"
           />
-          {/* Inner flame (hot blue) */}
-          <Line
-            points={[
-              burnerX, burnerBaseY - 55 - 38 - flameFlicker * 80,
-              burnerX - 7 - flameFlicker * 10, burnerBaseY - 55 - 6,
-              burnerX + 7 + flameFlicker * 10, burnerBaseY - 55 - 6,
-            ]}
-            closed fill="#60A5FA"
-            opacity={isRefluxing ? 0.55 + flameFlicker * 0.3 : 0}
-          />
-          {/* Inner cone (lightest) */}
-          <Line
-            points={[
-              burnerX, burnerBaseY - 55 - 22 - flameFlicker * 40,
-              burnerX - 3, burnerBaseY - 55 - 4,
-              burnerX + 3, burnerBaseY - 55 - 4,
-            ]}
-            closed fill="#93C5FD"
-            opacity={isRefluxing ? 0.65 : 0}
+          <Text
+            x={burnerX - 40} y={plateTopY + 9}
+            width={80} align="center"
+            text="CALENTADOR"
+            fontSize={7} letterSpacing={1}
+            fill="#CBD5E1" fontFamily="IBM Plex Sans"
           />
         </Group>
 
@@ -761,35 +757,15 @@ export default function RefluxBench({
             stroke="#707070"
             strokeWidth={1.2}
           />
-          {/* Clamp arm to right */}
+          {/* Clamp arm to right (reaches the stand rod) */}
           <Rect
             x={condenserX + 28}
             y={condenserTopY + condenserH * 0.35 - 3}
-            width={30}
+            width={STAND_ROD_DX - 26}
             height={6}
             fill="#909090"
             stroke="#707070"
             strokeWidth={0.8}
-            cornerRadius={1}
-          />
-          {/* Stand rod (vertical) */}
-          <Rect
-            x={condenserX + 56}
-            y={condenserTopY - 20}
-            width={5}
-            height={condenserH + 80}
-            fill="#808080"
-            stroke="#606060"
-            strokeWidth={0.8}
-            cornerRadius={1}
-          />
-          {/* Stand base */}
-          <Rect
-            x={condenserX + 40}
-            y={benchY - 4}
-            width={36}
-            height={4}
-            fill="#707070"
             cornerRadius={1}
           />
 
@@ -853,11 +829,37 @@ export default function RefluxBench({
           <Text
             x={condenserX - 75}
             y={condenserTopY + condenserH * 0.5 - 5}
-            text={"Condensador\nde Ahlin"}
+            text={"Condensador\nde Allihn"}
             fontSize={8.5} fill="#5D6D7E"
             fontFamily="IBM Plex Sans"
             opacity={0.7}
             lineHeight={1.3}
+          />
+        </Group>
+
+        {/* ── Support stand (static) ─────────────────────────────────────────
+            Outside the descending condenser group so the rod always reaches
+            the bench and its base sits ON the table (it used to end mid-air
+            and the base was offset by the install animation). */}
+        <Group opacity={showCondenser ? condenserAlpha : 0} listening={false}>
+          {/* Rod clears the flask body (±70 px) and the hot plate (±88 px) */}
+          <Rect
+            x={condenserX + STAND_ROD_DX}
+            y={condenserTopY - 20}
+            width={5}
+            height={benchY - (condenserTopY - 20)}
+            fill="#808080"
+            stroke="#606060"
+            strokeWidth={0.8}
+            cornerRadius={1}
+          />
+          <Rect
+            x={condenserX + STAND_ROD_DX - 22}
+            y={benchY - 5}
+            width={50}
+            height={6}
+            fill="#6B7280"
+            cornerRadius={1.5}
           />
         </Group>
 

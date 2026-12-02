@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useMemo } from 'react';
-import { Line } from 'react-konva';
+import { Group, Line } from 'react-konva';
 import Konva from 'konva';
 
 /**
@@ -16,14 +16,19 @@ import Konva from 'konva';
 
 const TOP_STEPS = 20;
 const SIDE_STEPS = 8;
+const SURFACE_LEN = (TOP_STEPS + 1) * 2; // the first TOP_STEPS+1 (x, y) pairs are the surface
 const RAMP_UP_SPEED = 2.5;   // intensity 0→1 in ~0.4 s
 const DECAY_SPEED = 1.2;     // intensity 1→0 in ~1.5 s (exponential)
+const SLOSH_DAMPING = 2.4;   // 1/s — surface settles in ~1.5 s after a level change
+const SLOSH_OMEGA = 11;      // rad/s — fundamental sloshing frequency
+const SLOSH_MAX = 4.5;       // px — cap on the sloshing amplitude
 
 export default function LiquidFill({
   x, y, bodyWidth, bodyHeight, neckWidth, neckHeight,
   fillLevel, color, isStirring = false, stirSpeed = 3,
 }) {
   const lineRef = useRef(null);
+  const surfaceRef = useRef(null);
   const animRef = useRef(null);
   const angleRef = useRef(0);
   const intensityRef = useRef(0); // 0 = calm, 1 = full stirring
@@ -69,84 +74,128 @@ export default function LiquidFill({
     return points;
   }, [x, y, topWidth, liquidTop, totalHeight, halfBody, bottomY, getWidthAtY]);
 
-  // Single animation that handles both ramp-up and decay
-  useEffect(() => {
-    if (!lineRef.current) return;
+  // Latest values for the animation loop (avoids re-creating the animation).
+  const paramsRef = useRef({ isStirring, stirSpeed, buildPoints });
+  const sloshRef = useRef(0);        // current sloshing amplitude (px)
+  const sloshPhaseRef = useRef(0);   // oscillation phase (rad)
+  const prevFillRef = useRef(fillLevel);
 
-    // If not stirring AND already calm, nothing to do
-    if (!isStirring && intensityRef.current < 0.001) {
-      if (animRef.current) {
-        animRef.current.stop();
-        animRef.current = null;
-      }
-      return;
-    }
-
-    // Already running — the isStirring flag change will be picked up by the anim loop
+  const ensureRunning = useCallback(() => {
     if (animRef.current) return;
+    const node = lineRef.current;
+    const layer = node && node.getLayer();
+    if (!node || !layer) return;
 
     const anim = new Konva.Animation((frame) => {
+      const { isStirring: stirring, stirSpeed: speed, buildPoints: build } = paramsRef.current;
       const dt = Math.min(frame.timeDiff / 1000, 0.05);
 
-      // Ramp intensity up or decay it down
-      if (isStirring) {
+      // Stirring intensity: ramp up while stirring, decay exponentially after.
+      if (stirring) {
         intensityRef.current = Math.min(1, intensityRef.current + dt * RAMP_UP_SPEED);
       } else {
         intensityRef.current *= Math.exp(-DECAY_SPEED * dt);
-        if (intensityRef.current < 0.005) {
-          intensityRef.current = 0;
-        }
+        if (intensityRef.current < 0.005) intensityRef.current = 0;
       }
-
       const intensity = intensityRef.current;
 
-      if (intensity < 0.001) {
-        // Fully calm — stop animation and reset
-        const node = lineRef.current;
-        if (node) node.points(buildPoints(null));
+      // Sloshing from level changes: damped standing wave.
+      sloshRef.current *= Math.exp(-SLOSH_DAMPING * dt);
+      if (sloshRef.current < 0.05) sloshRef.current = 0;
+      sloshPhaseRef.current += SLOSH_OMEGA * dt;
+      const slosh = sloshRef.current;
+
+      const n = lineRef.current;
+      const s = surfaceRef.current;
+      if (intensity < 0.001 && slosh === 0) {
+        // Fully calm — snap to flat and stop the loop.
+        const flat = build(null);
+        if (n) n.points(flat);
+        if (s) s.points(flat.slice(0, SURFACE_LEN));
         anim.stop();
         animRef.current = null;
         return;
       }
 
-      // Advance wave angle (keep rotating even during decay for natural look)
-      angleRef.current += stirSpeed * Math.PI * 0.8 * dt * intensity;
+      angleRef.current += speed * Math.PI * 0.8 * dt * intensity;
       const angle = angleRef.current;
+      const sPhase = sloshPhaseRef.current;
 
       const waveOffsets = [];
       for (let i = 0; i <= TOP_STEPS; i++) {
         const t = i / TOP_STEPS;
         const centerDist = Math.abs(t - 0.5) * 2;
-        const vortexDip = (1 - centerDist * centerDist) * (5 + stirSpeed * 1.5) * intensity;
-        const wobble = Math.sin(angle * 2 + t * Math.PI * 4) * (1.5 + stirSpeed * 0.3) * intensity;
-        waveOffsets.push(vortexDip + wobble * (1 - centerDist * 0.5));
+        const vortexDip = (1 - centerDist * centerDist) * (5 + speed * 1.5) * intensity;
+        const wobble = Math.sin(angle * 2 + t * Math.PI * 4) * (1.5 + speed * 0.3) * intensity;
+        // Fundamental sloshing mode (antisymmetric, cos(πt)) + a weaker 2nd mode.
+        const sloshWave =
+          slosh * (Math.cos(Math.PI * t) * Math.sin(sPhase)
+            + 0.35 * Math.cos(2 * Math.PI * t) * Math.sin(sPhase * 1.9 + 0.8));
+        waveOffsets.push(vortexDip + wobble * (1 - centerDist * 0.5) + sloshWave);
       }
 
-      const node = lineRef.current;
-      if (node) node.points(buildPoints(waveOffsets));
-    }, lineRef.current.getLayer());
+      const pts = build(waveOffsets);
+      if (n) n.points(pts);
+      if (s) s.points(pts.slice(0, SURFACE_LEN));
+    }, layer);
 
-    anim.start();
     animRef.current = anim;
+    anim.start();
+  }, []);
 
-    return () => {
-      anim.stop();
+  // Keep the loop's view of the props current; wake it if stirring starts.
+  useEffect(() => {
+    paramsRef.current = { isStirring, stirSpeed, buildPoints };
+    if (isStirring || intensityRef.current > 0.001 || sloshRef.current > 0) {
+      ensureRunning();
+    }
+  }, [isStirring, stirSpeed, buildPoints, ensureRunning]);
+
+  // A change in liquid level (pouring in/out) excites the surface.
+  useEffect(() => {
+    const delta = Math.abs(fillLevel - prevFillRef.current);
+    prevFillRef.current = fillLevel;
+    if (delta < 0.002) return;
+    sloshRef.current = Math.min(SLOSH_MAX, sloshRef.current + 1.2 + delta * 40);
+    ensureRunning();
+  }, [fillLevel, ensureRunning]);
+
+  // Tear the animation down on unmount.
+  useEffect(() => () => {
+    if (animRef.current) {
+      animRef.current.stop();
       animRef.current = null;
-    };
-  }, [isStirring, stirSpeed, buildPoints]);
+    }
+  }, []);
 
   // Stable static points reference — only changes when geometry changes, not on color/render churn.
   // Without this, every parent re-render produces a new array, react-konva reapplies it,
   // and the imperative wave gets snapped back to flat → flicker.
   const staticPoints = useMemo(() => buildPoints(null), [buildPoints]);
 
+  const staticSurface = useMemo(() => staticPoints.slice(0, SURFACE_LEN), [staticPoints]);
+
   return (
-    <Line
-      ref={lineRef}
-      points={staticPoints}
-      fill={color}
-      opacity={fillLevel > 0 ? 0.75 : 0}
-      closed
-    />
+    <Group listening={false}>
+      <Line
+        ref={lineRef}
+        points={staticPoints}
+        fill={color}
+        opacity={fillLevel > 0 ? 0.75 : 0}
+        closed
+      />
+      {/* Meniscus / surface line: makes colorless liquids (saline, water, KOH)
+          readable against the glass, exactly as the surface is what you see on
+          a real flask. Follows the waves imperatively in the animation loop. */}
+      <Line
+        ref={surfaceRef}
+        points={staticSurface}
+        stroke="#6F8DA3"
+        strokeWidth={1.2}
+        opacity={fillLevel > 0 ? 0.55 : 0}
+        lineCap="round"
+        lineJoin="round"
+      />
+    </Group>
   );
 }

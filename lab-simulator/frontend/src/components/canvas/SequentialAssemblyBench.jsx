@@ -1077,7 +1077,7 @@ export default function SequentialAssemblyBench({
               <Rect x={-22} y={-52} width={14} height={42}
                 fill="white" opacity={0.15} cornerRadius={1} />
               {/* Label */}
-              <Text x={-26} y={-16} text="Al foil" fontSize={7.5}
+              <Text x={-26} y={-16} text="Aluminio" fontSize={7.5}
                 fill="#64748B" fontFamily="IBM Plex Mono" width={52} align="center" />
               {/* Hit area */}
               <Rect x={-32} y={-60} width={64} height={65}

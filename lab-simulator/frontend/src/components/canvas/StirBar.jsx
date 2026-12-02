@@ -57,12 +57,13 @@ export default function StirBar({
   const insideX = flaskCenterX;
   const insideY = flaskMouthY + flaskNeckHeight + flaskBodyHeight - 16;
 
-  // Flask neck drop zone
+  // Drop zone: anywhere over the flask (mouth, neck or body). It used to be a
+  // 40 px band around the neck, so a bar dropped on the body bounced back.
   const neckZone = {
-    xMin: flaskCenterX - 20,
-    xMax: flaskCenterX + 20,
-    yMin: flaskMouthY - 10,
-    yMax: flaskMouthY + flaskNeckHeight + 30,
+    xMin: flaskCenterX - 60,
+    xMax: flaskCenterX + 60,
+    yMin: flaskMouthY - 40,
+    yMax: flaskMouthY + flaskNeckHeight + flaskBodyHeight,
   };
 
   // ── Spin animation: horizontal rotation simulated via scaleX oscillation ────

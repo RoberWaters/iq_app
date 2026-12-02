@@ -73,7 +73,7 @@ PRACTICE_2 = {
             "order": 3,
             "id": "colocar_condensador",
             "action": "attach_condenser",
-            "description": "Instalar el condensador de Ahlin sobre el matraz y conectar el agua de refrigeración",
+            "description": "Instalar el condensador de Allihn sobre el matraz y conectar el agua de refrigeración",
             "instrument": "COND-AHL",
             "criticalNote": "El condensador evita la pérdida de disolvente por evaporación durante el calentamiento y devuelve los vapores condensados al matraz.",
             "visualAfter": {
@@ -132,7 +132,11 @@ PRACTICE_2 = {
 
     # Stage 5: Titration with HCl 0.50 M
     # The solution turns from fuchsia (phenolphthalein in alkaline KOH) to colorless at endpoint.
-    # Proportionality: inverse — less fat mass → more excess KOH → more HCl needed.
+    # Proportionality: back_titration — a back-titration is LINEAR in the sample mass:
+    #   V_HCl = (V_KOH·M_KOH − k·m) / M_HCl,  k = mmol KOH consumed per gram of fat.
+    # k is derived per fat from its reference volume at 1.000 g, so less fat → more
+    # excess KOH → more HCl, and the computed IS equals the fat's true IS at ANY mass.
+    # (The previous "inverse" model gave e.g. IS ≈ 181 instead of 198 for 0.95 g of G1.)
     # Expected HCl volume per fat at reference mass = 1.000 g:
     #   G1: 17.94 mL → IS ≈ 198 mg KOH/g
     #   G2: 16.98 mL → IS ≈ 225 mg KOH/g
@@ -149,7 +153,8 @@ PRACTICE_2 = {
 
         "expectedVolume": 17.94,      # fallback (G1 at 1.000 g)
         "referenceValue": 1.000,      # reference mass in grams
-        "proportionality": "inverse", # less mass → more HCl
+        "proportionality": "back_titration",   # linear: V = (mmol_exceso − k·m) / M_HCl
+        "backTitration": {"excessMmol": 12.5},  # 25 mL × 0.50 M KOH added in excess
 
         "volumesBySample": {
             "GRASA-G1": 17.94,
@@ -157,16 +162,20 @@ PRACTICE_2 = {
             "GRASA-G3": 18.20,
         },
 
-        "flaskFillLevel": 0.18,
+        # Starting level = what S4 leaves (25 mL KOH + fat in the 250 mL flask ≈ 0.10);
+        # the titrant volume is added on top by the S5 canvas as it is delivered.
+        "flaskFillLevel": 0.10,
 
         "colorTransitions": [
+            # Excess KOH keeps pH ≈ 13 until just before equivalence, so the
+            # phenolphthalein stays fuchsia (only slightly diluted) and turns
+            # colorless within the last few drops — an abrupt change.
             {"progress": 0.00, "color": "#E25C9C", "description": "Fucsia — KOH en exceso"},
-            {"progress": 0.20, "color": "#EC407A", "description": "Fucsia"},
-            {"progress": 0.40, "color": "#EF5E8C", "description": "Fucsia claro"},
-            {"progress": 0.60, "color": "#F48FB1", "description": "Rosa pálido"},
-            {"progress": 0.75, "color": "#F8BBD0", "description": "Rosa muy pálido"},
-            {"progress": 0.88, "color": "#FCE4EC", "description": "Levemente rosado"},
-            {"progress": 0.95, "color": "#FFF0F5", "description": "Casi incoloro"},
+            {"progress": 0.60, "color": "#E4629F", "description": "Fucsia"},
+            {"progress": 0.90, "color": "#E86CA6", "description": "Fucsia (algo diluido)"},
+            {"progress": 0.96, "color": "#EC7AB0", "description": "Fucsia claro"},
+            {"progress": 0.985, "color": "#F3A6C9", "description": "Rosa — cerca del punto final"},
+            {"progress": 0.995, "color": "#FBE0EC", "description": "Rosa muy tenue"},
             {"progress": 1.00, "color": "#FFFFFF", "description": "Incoloro — PUNTO FINAL"},
             {"progress": 1.05, "color": "#FFFFFF", "description": "Incoloro (exceso de HCl)"},
             {"progress": 1.15, "color": "#FFFFFF", "description": "Incoloro"},
@@ -181,12 +190,14 @@ PRACTICE_2 = {
     },
 
     # Stage 7: Calculation
-    # IS (Índice de Saponificación) = [(V_KOH × M_KOH) − (V_HCl × M_HCl)] × PM_KOH × 1000 / m_grasa
-    # where V in L, M in mol/L, PM_KOH = 56.11 g/mol, m_grasa in g
+    # IS (Índice de Saponificación) = [(V_KOH × M_KOH) − (V_HCl × M_HCl)] × PM_KOH / m_grasa
+    # with V in mL (V·M = mmol; mmol × g/mol = mg), M in mol/L, PM_KOH = 56.11 g/mol,
+    # m_grasa in g. Equivalent to the L-based form with a ×1000 factor; shown in mL
+    # because the form asks the student for volumes in mL.
     # Result: mg KOH per gram of fat
     "calculation": {
-        "formulaText": "IS = [(V_KOH × M_KOH) − (V_HCl × M_HCl)] × PM_KOH × 1000 / m_grasa",
-        "formulaLatex": r"\text{IS} = \frac{[(V_{KOH} \times M_{KOH}) - (V_{HCl} \times M_{HCl})] \times PM_{KOH} \times 1000}{m_{grasa}}",
+        "formulaText": "IS = [(V_KOH × M_KOH) − (V_HCl × M_HCl)] × PM_KOH / m_grasa   (V en mL)",
+        "formulaLatex": r"\text{IS} = \frac{[(V_{KOH} \times M_{KOH}) - (V_{HCl} \times M_{HCl})] \times PM_{KOH}}{m_{grasa}}",
         "variables": [
             {"symbol": "V_KOH",  "name": "Volumen de KOH agregado",    "unit": "mL",    "source": "constant",        "value": 25,   "description": "25 mL de KOH 0.50 M agregados en exceso"},
             {"symbol": "M_KOH",  "name": "Molaridad del KOH",          "unit": "mol/L", "source": "constant",        "value": 0.50},
@@ -207,7 +218,7 @@ PRACTICE_2 = {
                 {"min": 250, "max": 280, "label": "IS alto — típico de aceite de coco o palmiste",       "color": "#FF9800"},
                 {"min": 280, "max": 9999,"label": "IS muy alto — posible error de análisis",             "color": "#F44336"},
             ],
-            "explanation": "El índice de saponificación (IS) indica la cantidad de KOH en mg necesaria para saponificar 1 g de grasa. Valores típicos: aceite de oliva 184–196, mantequilla 210–232, aceite de coco 248–265. Un IS mayor indica ácidos grasos de cadena más corta o mayor insaponificable.",
+            "explanation": "El índice de saponificación (IS) indica la cantidad de KOH en mg necesaria para saponificar 1 g de grasa. Valores típicos: aceite de oliva 184–196, mantequilla 210–232, aceite de coco 248–265. Un IS mayor indica ácidos grasos de cadena más corta (menor masa molar); un contenido alto de materia insaponificable lo disminuye.",
         },
     },
 

@@ -395,7 +395,9 @@ def _curve_p2(recorded_vol: float, expected_vol: float, fmt: str = 'svg') -> byt
     ax.xaxis.set_minor_locator(ticker.AutoMinorLocator(4))
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(4))
     ax.tick_params(which='minor', length=2, color='#94A3B8')
-    ax.legend(loc='upper right', framealpha=0.95)
+    # Lower-left is empty for a descending pH curve (pH ≈ 13 plateau sits on top),
+    # so the legend never collides with the error annotation near the equivalence.
+    ax.legend(loc='lower left', framealpha=0.95)
 
     plt.tight_layout()
     return _fig_to_bytes(fig, fmt)

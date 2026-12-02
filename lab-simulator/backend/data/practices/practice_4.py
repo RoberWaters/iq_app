@@ -85,6 +85,8 @@ PRACTICE_4 = {
             "volume": 50,
             "unit": "mL",
             "bottleLabel": "AgNO₃\n0.10 M",
+            # Silver nitrate is photosensitive: stock solutions are kept in amber glass.
+            "bottleStyle": "amber",
             "cylinderCapacity": 100,
             "liquidColor": "#D8D8D8",
             "criticalNote": "El AgNO₃ se agrega en EXCESO para asegurar la precipitación completa de los cloruros como AgCl. Se forma un precipitado blanco.",
@@ -173,15 +175,15 @@ PRACTICE_4 = {
         "flaskFillLevel": 0.73,
 
         "colorTransitions": [
+            # Fe³⁺ (ferric alum) gives a steady pale-yellow tint while Ag⁺ is in
+            # excess (SCN⁻ precipitates as AgSCN). Only once Ag⁺ is exhausted does
+            # SCN⁻ reach Fe³⁺ and form red FeSCN²⁺ — so the tint stays put and the
+            # salmon tone appears in the last drops, not gradually from the start.
             {"progress": 0.00, "color": "#FFF8E0", "description": "Beige pálido — inicio"},
-            {"progress": 0.10, "color": "#FFF6D8", "description": "Beige claro"},
-            {"progress": 0.25, "color": "#FFF4D0", "description": "Beige"},
-            {"progress": 0.40, "color": "#FFF2C8", "description": "Beige cálido"},
-            {"progress": 0.55, "color": "#FFF0C0", "description": "Beige amarillento"},
-            {"progress": 0.70, "color": "#FFEEB8", "description": "Amarillo pálido"},
-            {"progress": 0.85, "color": "#FFECB0", "description": "Amarillo crema"},
-            {"progress": 0.93, "color": "#FFE8D0", "description": "Crema rosáceo"},
-            {"progress": 0.97, "color": "#FFE0D0", "description": "Rosa muy pálido"},
+            {"progress": 0.50, "color": "#FFF6DA", "description": "Beige claro (AgSCN blanco)"},
+            {"progress": 0.90, "color": "#FFF4D4", "description": "Beige"},
+            {"progress": 0.97, "color": "#FFF2D0", "description": "Beige — sin cambio aún"},
+            {"progress": 0.99, "color": "#FFE6D2", "description": "Rosado muy tenue"},
             {"progress": 1.00, "color": "#FFD8C8", "description": "Rosa salmón tenue — PUNTO FINAL"},
             {"progress": 1.05, "color": "#FFC8B8", "description": "Rosa salmón (exceso)"},
             {"progress": 1.15, "color": "#FFB0A0", "description": "Rosa rojizo (exceso marcado)"},
@@ -200,7 +202,7 @@ PRACTICE_4 = {
             ],
         },
 
-        "dropVolume": 0.01,
+        "dropVolume": 0.05,  # one burette drop ≈ 0.05 mL (0.01 duplicated "Gota fina")
         "streamVolume": 0.50,
         "endpointTolerance": 0.5,
     },

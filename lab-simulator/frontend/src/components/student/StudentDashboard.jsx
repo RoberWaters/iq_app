@@ -7,6 +7,15 @@ import * as api from '../../api/client';
 import { CATEGORY_COLORS } from '../../utils/constants';
 import '../../styles/student.css';
 
+// The backend stores naive UTC timestamps (datetime.utcnow) and serializes them
+// without a zone; `new Date()` would read them as LOCAL time, so an evening
+// completion showed up as the next day. Treat zone-less strings as UTC.
+function formatServerDate(value) {
+  if (!value) return '';
+  const iso = /[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`;
+  return new Date(iso).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
 const STUDENT_STATUS = {
   pendiente:   { label: 'Pendiente',   className: 'badge--neutral' },
   en_progreso: { label: 'En progreso', className: 'badge--warning' },
@@ -169,15 +178,15 @@ function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName
 
       <div className="sdb-card__scores">
         <ScoreDisplay label="Nota final" value={practice.final_score} />
-        <ScoreDisplay label="Automatica" value={practice.auto_score} />
+        <ScoreDisplay label="Automática" value={practice.auto_score} />
         <ScoreDisplay label="Manual" value={practice.manual_score} />
       </div>
 
       {practice.started_at && (
         <p className="sdb-card__date">
           {practice.completed_at
-            ? `Completada: ${new Date(practice.completed_at).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' })}`
-            : `Iniciada: ${new Date(practice.started_at).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' })}`}
+            ? `Completada: ${formatServerDate(practice.completed_at)}`
+            : `Iniciada: ${formatServerDate(practice.started_at)}`}
         </p>
       )}
 
@@ -252,9 +261,9 @@ export default function StudentDashboard() {
         {/* Header */}
         <div className="sdb-header">
           <div>
-            <h1 className="sdb-header__title">Mis Practicas</h1>
+            <h1 className="sdb-header__title">Mis Prácticas</h1>
             <p className="sdb-header__sub">
-              Seccion <strong>{data?.section_code ?? '—'}</strong>
+              Sección <strong>{data?.section_code ?? '—'}</strong>
               {total > 0 && (
                 <> · {completed}/{total} completadas</>
               )}
@@ -267,7 +276,7 @@ export default function StudentDashboard() {
             className="btn btn--outline-primary btn--sm"
             onClick={() => { logout(); navigate('/login'); }}
           >
-            Cerrar sesion
+            Cerrar sesión
           </button>
         </div>
 

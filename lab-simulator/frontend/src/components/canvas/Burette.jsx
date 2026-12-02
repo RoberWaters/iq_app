@@ -1,8 +1,17 @@
 import { Group, Rect, Line, Text, Circle } from 'react-konva';
 
-export default function Burette({ x, y, volumeAdded, maxVolume = 50, liquidColor = '#C8D8E8' }) {
+export default function Burette({
+  x, y, volumeAdded, maxVolume = 50, liquidColor = '#C8D8E8',
+  // Where the support stand meets the bench. Defaults to the old floating base;
+  // LabBench passes the bench level so the rod stands on the table.
+  standBaseY = null,
+  // Horizontal offset of the stand rod from the burette axis (negative = left).
+  rodOffset = -60,
+}) {
   const tubeWidth = 24;
   const tubeHeight = 260;
+  const baseY = standBaseY ?? (y + tubeHeight + 50);
+  const rodX = x + rodOffset;
   const tubeTop = y + 15;
   const liquidFraction = Math.max(0, Math.min(1, (maxVolume - volumeAdded) / maxVolume));
   const liquidHeight = liquidFraction * tubeHeight;
@@ -69,12 +78,15 @@ export default function Burette({ x, y, volumeAdded, maxVolume = 50, liquidColor
 
   return (
     <Group>
-      {/* Stand rod */}
-      <Rect x={x - 60} y={y} width={4} height={tubeHeight + 60} fill="#94A3B8" cornerRadius={2} />
-      <Rect x={x - 80} y={y + tubeHeight + 50} width={80} height={6} fill="#94A3B8" cornerRadius={2} />
+      {/* Stand rod — runs down to the bench and stands on a heavy base plate */}
+      <Rect x={rodX} y={y} width={4} height={baseY - y} fill="#94A3B8" cornerRadius={2} />
+      <Rect x={rodX - 30} y={baseY - 6} width={64} height={7} fill="#7C8B9E" cornerRadius={2} />
+      <Rect x={rodX - 30} y={baseY - 6} width={64} height={2} fill="#CBD5E1" opacity={0.6} cornerRadius={1} />
 
-      {/* Clamp */}
-      <Rect x={x - 58} y={y + 40} width={60} height={6} fill="#94A3B8" cornerRadius={2} />
+      {/* Clamp arm (rod → burette) with a boss head on the rod */}
+      <Rect x={rodX + 2} y={y + 40} width={x - rodX - 2} height={6} fill="#94A3B8" cornerRadius={2} />
+      <Rect x={rodX - 3} y={y + 36} width={10} height={14} fill="#7C8B9E" cornerRadius={2} />
+      <Rect x={x - tubeWidth / 2 - 4} y={y + 36} width={tubeWidth + 8} height={14} fillEnabled={false} stroke="#7C8B9E" strokeWidth={2} cornerRadius={3} />
 
       {/* Tube body (empty glass) */}
       <Rect

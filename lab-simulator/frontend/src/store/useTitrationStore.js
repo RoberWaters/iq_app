@@ -18,7 +18,14 @@ const useTitrationStore = create((set, get) => ({
   streamVolume: 0.50,
   colorTransitions: [],
   currentColor: '#CD5C5C',
+  // Color the student actually SEES in the flask (unmixed until stirred).
+  // Published by the canvas so the side swatch never reveals the true mixed
+  // color of an unstirred solution (it used to give away the endpoint).
+  visibleColor: null,
   isDropping: false,
+  // Incremented on every single drop (Gota / Gota fina) so the canvas can
+  // animate one falling drop per click.
+  dropSeq: 0,
   endpointReached: false,
   endpointTolerance: 0.3,
 
@@ -65,6 +72,7 @@ const useTitrationStore = create((set, get) => ({
       streamVolume: titrationConfig.streamVolume || 0.50,
       colorTransitions: transitions,
       currentColor: startColor,
+      visibleColor: startColor,
       isDropping: false,
       endpointReached: false,
       endpointTolerance: titrationConfig.endpointTolerance || 0.3,
@@ -103,6 +111,8 @@ const useTitrationStore = create((set, get) => ({
   },
 
   setIsDropping: (dropping) => set({ isDropping: dropping }),
+  bumpDrop: () => set((state) => ({ dropSeq: state.dropSeq + 1 })),
+  setVisibleColor: (color) => set({ visibleColor: color }),
 
   // Get current progress
   getProgress: () => {

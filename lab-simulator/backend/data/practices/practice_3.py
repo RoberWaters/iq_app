@@ -98,14 +98,14 @@ PRACTICE_3 = {
         "flaskFillLevelByVolume": {"10": 0.54, "20": 0.68, "25": 0.74},
 
         "colorTransitions": [
+            # CrO₄²⁻ stays yellow (paler as white AgCl turbidity builds) while Cl⁻
+            # remains; red-brown Ag₂CrO₄ only persists once Cl⁻ is exhausted, so the
+            # orange-red tint appears in the last drops instead of drifting from 50 %.
             {"progress": 0.00, "color": "#FFE066", "description": "Amarillo — indicador K₂CrO₄"},
-            {"progress": 0.15, "color": "#FFD84D", "description": "Amarillo ligeramente turbio"},
-            {"progress": 0.30, "color": "#FFD033", "description": "Amarillo con turbidez blanca"},
-            {"progress": 0.50, "color": "#FFC81A", "description": "Amarillo-naranja turbio"},
-            {"progress": 0.70, "color": "#FFC000", "description": "Amarillo-naranja"},
-            {"progress": 0.85, "color": "#FFB030", "description": "Naranja cálido"},
-            {"progress": 0.93, "color": "#F0A040", "description": "Naranja rojizo"},
-            {"progress": 0.97, "color": "#E89050", "description": "Rojo-naranja suave"},
+            {"progress": 0.40, "color": "#FFE374", "description": "Amarillo con turbidez blanca (AgCl)"},
+            {"progress": 0.85, "color": "#FFE47E", "description": "Amarillo pálido turbio"},
+            {"progress": 0.96, "color": "#FFE07A", "description": "Amarillo turbio — sin cambio aún"},
+            {"progress": 0.985, "color": "#FCCB6E", "description": "Tinte anaranjado incipiente"},
             {"progress": 1.00, "color": "#D08050", "description": "Rojo suave — PUNTO FINAL"},
             {"progress": 1.05, "color": "#C07040", "description": "Rojo ladrillo (exceso)"},
             {"progress": 1.15, "color": "#A05030", "description": "Rojo oscuro (exceso marcado)"},

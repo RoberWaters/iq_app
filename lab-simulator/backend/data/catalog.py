@@ -61,7 +61,7 @@ INSTRUMENTS = {
         "icon": "burette",
     },
     "COND-AHL": {
-        "name": "Condensador de Ahlin",
+        "name": "Condensador de Allihn",
         "type": "accesorio",
         "capacity": None,
         "unit": None,

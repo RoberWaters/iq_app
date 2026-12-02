@@ -20,6 +20,15 @@ export function calculateExpectedVolume(titration, measuredValue, sampleId = nul
       return baseVolume * (measuredValue / titration.referenceValue);
     case 'inverse':
       return baseVolume * (titration.referenceValue / measuredValue);
+    case 'back_titration': {
+      // Linear in the sample amount: V = (excess_mmol − k·m) / M_titrant, with k
+      // derived from the reference volume (mirrors backend calculation_engine).
+      const excess = titration.backTitration?.excessMmol;
+      const molarity = titration.titrantConcentration;
+      if (!excess || !molarity || !titration.referenceValue) return baseVolume;
+      const k = (excess - molarity * baseVolume) / titration.referenceValue;
+      return Math.max(0, (excess - k * measuredValue) / molarity);
+    }
     default:
       return baseVolume;
   }

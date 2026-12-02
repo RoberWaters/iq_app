@@ -1,4 +1,14 @@
+import math
+
 from data.registry import get_practice
+
+
+def _sig(value, figures=4):
+    """Round to `figures` significant figures (keeps at least 2 decimals for big values)."""
+    if value is None or value == 0 or not math.isfinite(value):
+        return value
+    digits = figures - int(math.floor(math.log10(abs(value)))) - 1
+    return round(value, max(2, digits))
 
 
 def calculate_expected_volume(practice_config, measured_value, sample_id=None):
@@ -19,6 +29,17 @@ def calculate_expected_volume(practice_config, measured_value, sample_id=None):
     elif prop == "inverse":
         ref = titration["referenceValue"]
         return base_volume * (ref / measured_value)
+    elif prop == "back_titration":
+        # Back-titration is linear in the sample amount:
+        #   V = (excess_mmol − k·m) / M_titrant
+        # where k (mmol of reagent consumed per unit of sample) is derived from the
+        # reference volume at the reference amount. Less sample → more excess left
+        # → more titrant, and the analyte result stays constant for any amount.
+        ref = titration["referenceValue"]
+        molarity = titration["titrantConcentration"]
+        excess = titration["backTitration"]["excessMmol"]
+        k = (excess - molarity * base_volume) / ref
+        return max(0.0, (excess - k * measured_value) / molarity)
     return base_volume
 
 
@@ -120,14 +141,16 @@ def validate_student_calculation(practice_id, recorded_volume, measured_value, s
             + ". Debes usar la lectura de bureta y la masa que registraste."
         )
     elif is_within:
-        feedback = f"Correcto. Tu resultado ({student_result:.2f}) está dentro del {tolerance}% de tolerancia. Error: {percent_error:.2f}%."
+        feedback = f"Correcto. Tu resultado ({_sig(student_result)}) está dentro del {tolerance}% de tolerancia. Error: {percent_error:.2f}%."
     else:
-        feedback = f"Tu resultado ({student_result:.2f}) difiere del valor esperado ({reference_for_grading:.2f}) con un error de {percent_error:.2f}%."
+        feedback = f"Tu resultado ({_sig(student_result)}) difiere del valor esperado ({_sig(reference_for_grading)}) con un error de {percent_error:.2f}%."
 
     return {
-        "correct_result": round(correct, 2),
-        "theoretical_result": round(theoretical, 2),
-        "student_result": round(student_result, 2),
+        # Significant figures, not fixed decimals: P3 results (~0.607 mg/mL) were
+        # shown as "0.61", hiding the precision the student actually computed.
+        "correct_result": _sig(correct),
+        "theoretical_result": _sig(theoretical),
+        "student_result": _sig(student_result),
         "percent_error": round(percent_error, 2),
         "is_within_tolerance": is_within,
         "tolerance": tolerance,

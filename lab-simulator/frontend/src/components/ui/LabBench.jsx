@@ -75,21 +75,26 @@ export default function LabBench({
   onAddFromDrop,
   onRemove,
   onMoveItem,
+  onResize,
 }) {
   const containerRef = useRef(null);
   const [size, setSize] = useState({ width: 700, height: 620 });
 
-  // Responsive sizing
+  // Responsive sizing — also reported to the parent so its auto-placement grid
+  // uses the real bench size.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect;
-      if (width > 0 && height > 0) setSize({ width, height });
+      if (width > 0 && height > 0) {
+        setSize({ width, height });
+        onResize?.({ width, height });
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [onResize]);
 
   // Table geometry — trapezoidal shape
   const tablePoints = useCallback(() => {
@@ -166,19 +171,22 @@ export default function LabBench({
             strokeWidth={3}
           />
 
-          {/* Hint text when empty */}
-          {benchItems.length === 0 && (
-            <Text
-              x={size.width / 2 - 140}
-              y={size.height * 0.35}
-              text="Arrastra o haz clic en los materiales\ndel estante para colocarlos aquí"
-              fontSize={14}
-              fontFamily="'IBM Plex Sans', sans-serif"
-              fill="#94A3B8"
-              align="center"
-              width={280}
-            />
-          )}
+          {/* Hint text when empty — always mounted, opacity-toggled (a conditional
+              node inside <Layer> shifts child indices and can crash react-konva).
+              The text is a JS string so "\n" is a real line break, not literal. */}
+          <Text
+            x={size.width / 2 - 160}
+            y={size.height * 0.35}
+            text={'Arrastra o haz clic en los materiales\ndel estante para colocarlos aquí'}
+            fontSize={14}
+            fontFamily="'IBM Plex Sans', sans-serif"
+            fill="#94A3B8"
+            align="center"
+            width={320}
+            lineHeight={1.4}
+            opacity={benchItems.length === 0 ? 1 : 0}
+            listening={false}
+          />
 
           {/* Items on bench */}
           {benchItems.map((item) => (

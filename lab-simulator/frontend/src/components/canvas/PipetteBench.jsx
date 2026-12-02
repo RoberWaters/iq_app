@@ -46,7 +46,11 @@ export default function PipetteBench({
   pipetteVolume = 10,
   flaskLabel = "Matraz 50 mL",
   sampleColor = '#DCE8F5',
+  // Receiving flask capacity (mL): sets its graduations and the final level
+  // (10 mL in a 50 mL flask → 1/5 of the body, 25 mL → 1/2).
+  flaskCapacity = 50,
 }) {
+  const finalFlaskFill = Math.min(0.9, pipetteVolume / flaskCapacity);
   // Phase: 'idle' → 'aspirating' → 'loaded' → 'draining' → 'done'
   const [phase, setPhase] = useState('idle');
   const [animProgress, setAnimProgress] = useState(0);
@@ -223,14 +227,14 @@ export default function PipetteBench({
 
     pipetteFillFraction = Math.max(0, 1 - easeInOut(drain));
     sampleLiquidFraction = 0.58;
-    flaskFill = easeInOut(drain) * 0.14;
+    flaskFill = easeInOut(drain) * finalFlaskFill;
 
     // Pour stream visible while tip is lowered and liquid is flowing
     isPouring = dipFrac > 0.8 && drain > 0.02 && drain < 0.98;
 
   } else if (phase === 'done') {
     sampleLiquidFraction = 0.58;
-    flaskFill = 0.14;
+    flaskFill = finalFlaskFill;
   }
   // else: 'idle' — defaults are correct
 
@@ -319,6 +323,7 @@ export default function PipetteBench({
           x={flaskX} y={flaskY}
           liquidColor={liquidColor}
           fillLevel={flaskFill}
+          capacity={flaskCapacity}
         />
         <Text
           x={flaskX - 45} y={benchY - 16}

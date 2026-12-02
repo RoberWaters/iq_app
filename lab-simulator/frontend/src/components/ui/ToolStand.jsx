@@ -18,6 +18,17 @@ function StandItem({ item, selected, onAdd }) {
       draggable={!selected}
       onDragStart={selected ? undefined : handleDragStart}
       onClick={selected ? undefined : () => onAdd(item.id, item._kind)}
+      // Keyboard / screen-reader access: the card behaves as a button.
+      role="button"
+      tabIndex={selected ? -1 : 0}
+      aria-disabled={selected}
+      aria-label={selected ? `${item.name} (ya en la mesa)` : `Colocar ${item.name} en la mesa`}
+      onKeyDown={selected ? undefined : (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onAdd(item.id, item._kind);
+        }
+      }}
       whileHover={selected ? {} : { scale: 1.02 }}
       whileTap={selected ? {} : { scale: 0.97 }}
       layout

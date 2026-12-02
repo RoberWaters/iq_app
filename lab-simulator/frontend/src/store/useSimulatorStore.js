@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { updateStage } from '../api/client';
 
 const useSimulatorStore = create((set) => ({
   // Practice state
@@ -55,7 +56,15 @@ const useSimulatorStore = create((set) => ({
   }),
 
   setSessionId: (id) => set({ sessionId: id }),
-  setCurrentStage: (stage) => set({ currentStage: stage }),
+  // Advancing a stage is also persisted (fire-and-forget) so "Reanudar (etapa N)"
+  // on the dashboard reflects where the student really is. Only S4 used to save
+  // its stage, so a student who reached S6 was offered to resume at S2.
+  setCurrentStage: (stage) => set((state) => {
+    if (state.sessionId && stage > state.currentStage) {
+      updateStage(state.sessionId, stage).catch(() => { /* non-blocking */ });
+    }
+    return { currentStage: stage };
+  }),
 
   // Materials
   toggleInstrument: (id) => set((state) => {

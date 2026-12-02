@@ -10,6 +10,7 @@ import SequentialAssemblyBench from '../canvas/SequentialAssemblyBench';
 import RefluxBench from '../canvas/RefluxBench';
 import BottleBench from '../canvas/BottleBench';
 import Button from '../common/Button';
+import { getFlaskCapacity } from '../../utils/flaskCapacity';
 import '../../styles/stages.css';
 
 export default function S4_Assembly() {
@@ -33,7 +34,7 @@ export default function S4_Assembly() {
   const maxCapacity = practiceConfig?.measurement?.range?.[1] || 250;
   // Working flask capacity (mL) — scales the Erlenmeyer graduations so the
   // liquid level reads correctly (P6: 100 mL flask, 25 mL sample → mark "25")
-  const flaskCapacity = practiceConfig?.titration?.flaskCapacity || 250;
+  const flaskCapacity = getFlaskCapacity(practiceConfig);
   const interactiveAssembly = useAssembly(measuredValue || 100, maxCapacity);
 
   // Sequential assembly hook (only used for P4-style).
@@ -128,6 +129,10 @@ function InteractiveAssemblyView({
 
   const [bottleVolume, setBottleVolume] = useState(0);
   const [bottleFilling, setBottleFilling] = useState(false);
+  // Tilt animation for ± presses — separate from bottleFilling so it never
+  // disables the buttons (see the sequential view for the same fix).
+  const [bottleNudge, setBottleNudge] = useState(false);
+  const nudgeTimerRef = useRef(null);
   const [cylinderDraining, setCylinderDraining] = useState(false);
   const [drainStarted, setDrainStarted] = useState(false);
   const [originalDrainVolume, setOriginalDrainVolume] = useState(0);
@@ -252,12 +257,12 @@ function InteractiveAssemblyView({
 
   const adjustBottle = useCallback((delta) => {
     if (drainStarted || bottleFilling) return;
-    const newVol = Math.max(0, Math.min(bottleCapacity, Math.round((bottleVolume + delta) * 10) / 10));
-    if (newVol === bottleVolume) return;
-    setBottleVolume(newVol);
-    setBottleFilling(true);
-    setTimeout(() => setBottleFilling(false), 600);
-  }, [drainStarted, bottleFilling, bottleVolume, bottleCapacity]);
+    setBottleVolume((prev) => Math.max(0, Math.min(bottleCapacity, Math.round((prev + delta) * 10) / 10)));
+    setBottleNudge(true);
+    clearTimeout(nudgeTimerRef.current);
+    nudgeTimerRef.current = setTimeout(() => setBottleNudge(false), 600);
+  }, [drainStarted, bottleFilling, bottleCapacity]);
+  useEffect(() => () => clearTimeout(nudgeTimerRef.current), []);
 
   const resetBottle = () => {
     if (drainStarted) return;
@@ -666,7 +671,7 @@ function InteractiveAssemblyView({
               height={480}
               currentVolume={bottleVolume}
               maxVolume={bottleCapacity}
-              isFilling={bottleFilling}
+              isFilling={bottleFilling || bottleNudge}
               liquidColor={bufferStep?.liquidColor || '#E8E0D0'}
               sampleName={bufferStep?.bottleLabel || 'Tampón\npH 10'}
               showFlask={true}
@@ -926,6 +931,11 @@ function SequentialAssemblyView({
   const isBottleStep = currentStep?.action === 'measure_with_bottle';
   const [bottleVolume, setBottleVolume] = useState(0);
   const [bottleFilling, setBottleFilling] = useState(false);
+  // Brief bottle-tilt animation after a ± button press. Kept apart from
+  // bottleFilling (the hold-to-fill state) so it never disables the buttons:
+  // quick repeated clicks used to be dropped while the tilt played.
+  const [bottleNudge, setBottleNudge] = useState(false);
+  const nudgeTimerRef = useRef(null);
   const [cylinderDraining, setCylinderDraining] = useState(false);
   const [drainStarted, setDrainStarted] = useState(false);
   const [originalDrainVolume, setOriginalDrainVolume] = useState(0);
@@ -1020,13 +1030,14 @@ function SequentialAssemblyView({
 
   const adjustBottle = useCallback((delta) => {
     if (drainStarted || bottleFilling) return;
-    const newVol = Math.max(0, Math.min(bottleCapacity, Math.round((bottleVolume + delta) * 10) / 10));
-    if (newVol === bottleVolume) return;
-    setBottleVolume(newVol);
-    // Trigger bottle tilt animation briefly
-    setBottleFilling(true);
-    setTimeout(() => setBottleFilling(false), 600);
-  }, [drainStarted, bottleFilling, bottleVolume, bottleCapacity]);
+    // Functional update: every click counts, even several within one render.
+    setBottleVolume((prev) => Math.max(0, Math.min(bottleCapacity, Math.round((prev + delta) * 10) / 10)));
+    // Bottle tilt animation (restarted on each click, never blocks input)
+    setBottleNudge(true);
+    clearTimeout(nudgeTimerRef.current);
+    nudgeTimerRef.current = setTimeout(() => setBottleNudge(false), 600);
+  }, [drainStarted, bottleFilling, bottleCapacity]);
+  useEffect(() => () => clearTimeout(nudgeTimerRef.current), []);
 
   const resetBottle = () => {
     if (drainStarted) return;
@@ -1503,7 +1514,10 @@ function SequentialAssemblyView({
                   }}>
                     {currentStep.action === 'cover'
                       ? 'Haz clic sobre el papel aluminio en el canvas para colocar →'
-                      : 'Mantén presionado el instrumento en el canvas para verter; suéltalo antes de terminar para cancelar →'}
+                      : assemblyMode === 'reflux'
+                        // RefluxBench is drag-to-flask (no hold-to-pour)
+                        ? 'Arrastra el instrumento del canvas hasta la boca del matraz para verter →'
+                        : 'Mantén presionado el instrumento en el canvas para verter; suéltalo antes de terminar para cancelar →'}
                   </div>
                 )}
 
@@ -1574,7 +1588,7 @@ function SequentialAssemblyView({
               height={400}
               currentVolume={bottleVolume}
               maxVolume={bottleCapacity}
-              isFilling={bottleFilling}
+              isFilling={bottleFilling || bottleNudge}
               liquidColor={currentStep?.liquidColor || '#B8D8E8'}
               sampleName={currentStep?.bottleLabel || 'Agua\nDestilada'}
               showFlask={true}

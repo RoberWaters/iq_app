@@ -8,6 +8,7 @@ import BottleBench from '../canvas/BottleBench';
 import AnalyticalBalance from '../canvas/AnalyticalBalance';
 import Button from '../common/Button';
 import { INSTRUMENTS } from '../../data/catalog';
+import { getFlaskCapacity } from '../../utils/flaskCapacity';
 import '../../styles/stages.css';
 
 // Sample labels for mass measurement (fat samples, solid reagents)
@@ -358,6 +359,7 @@ export default function S3_Measurement() {
               onTransferComplete={handleTransferComplete}
               pipetteVolume={fixedVolume}
               flaskLabel={INSTRUMENTS[practiceConfig?.titration?.sampleContainer]?.name || "Matraz 50 mL"}
+              flaskCapacity={getFlaskCapacity(practiceConfig, 50)}
               sampleColor={practiceConfig?.initialFlaskState?.containerColor || '#DCE8F5'}
             />
           </div>

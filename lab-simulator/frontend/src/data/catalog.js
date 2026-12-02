@@ -7,7 +7,7 @@ export const INSTRUMENTS = {
   "ERL-100":  { name: "Matraz Erlenmeyer 100 mL",          type: "contenedor",   capacity: 100,  unit: "mL", icon: "erlenmeyer" },
   "ERL-050":  { name: "Matraz Erlenmeyer 50 mL",           type: "contenedor",   capacity: 50,   unit: "mL", icon: "erlenmeyer" },
   "BUR-050":  { name: "Bureta de 50 mL",            type: "dosificacion", capacity: 50,   unit: "mL", icon: "burette" },
-  "COND-AHL": { name: "Condensador de Ahlin",       type: "accesorio",    capacity: null, unit: null,  icon: "condenser" },
+  "COND-AHL": { name: "Condensador de Allihn",       type: "accesorio",    capacity: null, unit: null,  icon: "condenser" },
   "PIP-V02":  { name: "Pipeta volumétrica 2 mL",    type: "medicion",     capacity: 2,    unit: "mL", icon: "pipette" },
   "PIP-V10":  { name: "Pipeta volumétrica 10 mL",   type: "medicion",     capacity: 10,   unit: "mL", icon: "pipette" },
   "PIP-V20":  { name: "Pipeta volumétrica 20 mL",   type: "medicion",     capacity: 20,   unit: "mL", icon: "pipette" },

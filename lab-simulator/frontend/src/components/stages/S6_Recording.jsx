@@ -1,13 +1,22 @@
 import { useNavigate } from 'react-router-dom';
 import useSimulatorStore from '../../store/useSimulatorStore';
 import Button from '../common/Button';
+import { calculateExpectedVolume } from '../../utils/chemistryCalculations';
 import '../../styles/stages.css';
 
 export default function S6_Recording() {
   const navigate = useNavigate();
-  const { practiceId, practiceConfig, recordedVolume, setCurrentStage } = useSimulatorStore();
+  const {
+    practiceId, practiceConfig, recordedVolume, setCurrentStage,
+    measuredValue, selectedSampleId,
+  } = useSimulatorStore();
 
-  const expectedVolume = practiceConfig?.titration?.expectedVolume || 0;
+  // Expected volume for THIS run (sample mass/volume and fat chosen), not the
+  // config's reference value — e.g. P3 with a 25 mL aliquot expects 42.78 mL.
+  const titration = practiceConfig?.titration;
+  const expectedVolume = titration
+    ? calculateExpectedVolume(titration, measuredValue || titration.referenceValue || 100, selectedSampleId)
+    : 0;
   const diff = recordedVolume != null ? Math.abs(recordedVolume - expectedVolume) : null;
 
   const handleNext = () => {

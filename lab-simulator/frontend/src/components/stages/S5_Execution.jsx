@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import useSimulatorStore from '../../store/useSimulatorStore';
 import useTitrationStore from '../../store/useTitrationStore';
 import * as api from '../../api/client';
+import { calculateExpectedVolume } from '../../utils/chemistryCalculations';
 import LabBench from '../canvas/LabBench';
 import TitrationControls from '../ui/TitrationControls';
 import BuretteReadout from '../ui/BuretteReadout';
@@ -25,18 +26,13 @@ export default function S5_Execution() {
     const titration = practiceConfig.titration;
     const assemblyConfig = practiceConfig.assemblyConfig;
 
-    const refValue = titration.referenceValue || 100;
-    const measured = measuredValue || refValue;
-    let baseVol = titration.expectedVolume;
-    if (selectedSampleId && titration.volumesBySample?.[selectedSampleId]) {
-      baseVol = titration.volumesBySample[selectedSampleId];
-    }
-    let expectedVol = baseVol;
-    if (titration.proportionality === 'direct') {
-      expectedVol = (baseVol / refValue) * measured;
-    } else if (titration.proportionality === 'inverse') {
-      expectedVol = (baseVol * refValue) / measured;
-    }
+    // Single source of truth for the expected volume (fixed / direct / inverse /
+    // back_titration) — S6 and the backend use the same model.
+    const expectedVol = calculateExpectedVolume(
+      titration,
+      measuredValue || titration.referenceValue || 100,
+      selectedSampleId,
+    );
 
     const modifiers = {};
     if (assemblyConfig?.buffer?.qualityThresholds && bufferVolume != null) {

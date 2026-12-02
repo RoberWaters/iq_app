@@ -262,7 +262,12 @@ export default function useSequentialAssembly(assemblySteps = [], initialFlaskSt
     // finishDrops applies the same colour the drops already reached, with no jump.
     const targetColor = step?.visualAfter?.containerColor;
     if (targetColor) {
-      const expectedDrops = step.drops || (step.amount ? Math.round(step.amount * 20) : 20);
+      // `amount` is in the step's own unit: drops when unit is "gotas" (P3: 4
+      // gotas), otherwise mL at ~20 drops/mL. Treating "4 gotas" as 4 mL meant
+      // 80 expected drops, so 4 drops tinted only 5 % and the color jumped later.
+      const isDropUnit = /gota/i.test(step.unit || '');
+      const expectedDrops = step.drops
+        || (step.amount ? (isDropUnit ? step.amount : Math.round(step.amount * 20)) : 20);
       const fraction = Math.min(1, newCount / expectedDrops);
       setFlaskState(prev => {
         if (dropBaseColorRef.current === null) {
