@@ -20,13 +20,13 @@ export default function TitrationControls({ onRecord }) {
         boxShadow: 'var(--shadow-sm)',
         border: '1px solid var(--color-border)',
       }}>
-        <h3 style={{ fontSize: '1rem', marginBottom: '16px' }}>Controles de Bureta</h3>
+        <h3 style={{ fontSize: '0.95rem', marginBottom: '14px' }}>Controles de Bureta</h3>
 
         <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
-          <Button onClick={handleFine} variant="outline" style={{ flex: 1 }}>
+          <Button onClick={handleFine} variant="outline" style={{ flex: 1, padding: '9px 6px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
             Gota fina ({fineVolume.toFixed(2)} mL)
           </Button>
-          <Button onClick={handleDrop} variant="outline" style={{ flex: 1 }}>
+          <Button onClick={handleDrop} variant="outline" style={{ flex: 1, padding: '9px 6px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
             Gota ({dropVolume.toFixed(2)} mL)
           </Button>
         </div>
@@ -64,9 +64,14 @@ export default function TitrationControls({ onRecord }) {
               padding: '10px 20px',
               fontSize: '0.95rem',
               fontWeight: 500,
-              border: 'none',
+              border: '1px solid var(--color-primary-dark)',
               borderRadius: 'var(--radius-md)',
-              background: isDropping ? '#1D4ED8' : 'var(--color-primary)',
+              background: isDropping
+                ? 'linear-gradient(180deg, #174A87 0%, #1B5597 100%)'
+                : 'linear-gradient(180deg, #2767B5 0%, var(--color-primary) 100%)',
+              boxShadow: isDropping
+                ? 'inset 0 2px 4px rgba(0,0,0,0.3)'
+                : 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(20,26,32,0.18)',
               color: '#fff',
               cursor: 'pointer',
               touchAction: 'none',
@@ -81,10 +86,15 @@ export default function TitrationControls({ onRecord }) {
 
         <div style={{
           fontFamily: 'var(--font-mono)',
-          fontSize: '0.9rem',
+          fontSize: '0.86rem',
+          fontVariantNumeric: 'tabular-nums',
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px',
+          gap: '6px',
+          padding: '10px 12px',
+          background: 'var(--color-surface-2)',
+          border: '1px solid var(--color-border-light)',
+          borderRadius: '4px',
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--color-text-secondary)' }}>Volumen agregado:</span>
@@ -105,13 +115,14 @@ export default function TitrationControls({ onRecord }) {
         boxShadow: 'var(--shadow-sm)',
         border: '1px solid var(--color-border)',
       }}>
-        <h3 style={{ fontSize: '1rem', marginBottom: '12px' }}>Color observado</h3>
+        <h3 style={{ fontSize: '0.95rem', marginBottom: '12px' }}>Color observado</h3>
         <div style={{
           width: '100%', height: '50px',
-          borderRadius: 'var(--radius-md)',
+          borderRadius: '4px',
           background: visibleColor,
           opacity: 0.85,
           border: '1px solid var(--color-border)',
+          boxShadow: 'inset 0 2px 6px rgba(20,26,32,0.18), inset 0 -1px 0 rgba(255,255,255,0.5)',
           transition: 'background 0.4s ease',
         }} />
         {!isStirring && volumeAdded > 0 && (

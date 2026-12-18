@@ -11,28 +11,28 @@ export const STAGES = [
 ];
 
 export const COLORS = {
-  primary: '#2563EB',
-  primaryDark: '#1D4ED8',
-  primaryLight: '#3B82F6',
-  success: '#16A34A',
-  warning: '#F59E0B',
-  error: '#DC2626',
-  bg: '#F8FAFC',
+  primary: '#1F5FAD',
+  primaryDark: '#174A87',
+  primaryLight: '#3A72B8',
+  success: '#2E7D4F',
+  warning: '#9C6B15',
+  error: '#B3261E',
+  bg: '#F6F7F9',
   surface: '#FFFFFF',
-  text: '#1E293B',
-  textSecondary: '#64748B',
-  border: '#E2E8F0',
+  text: '#1F262E',
+  textSecondary: '#5B6672',
+  border: '#D3D9DF',
 };
 
 export const CATEGORY_COLORS = {
-  'Complejometría': '#7C3AED',
-  'Ácido-Base': '#2563EB',
-  'Precipitación': '#059669',
-  'Óxido-Reducción': '#DC2626',
+  'Complejometría': '#5B4E9C',
+  'Ácido-Base': '#1F5FAD',
+  'Precipitación': '#2f7a6a',
+  'Óxido-Reducción': '#B3261E',
 };
 
 export const DIFFICULTY_LABELS = {
-  baja: { label: 'Baja', color: '#16A34A' },
-  media: { label: 'Media', color: '#F59E0B' },
-  alta: { label: 'Alta', color: '#DC2626' },
+  baja: { label: 'Baja', color: '#2E7D4F' },
+  media: { label: 'Media', color: '#9C6B15' },
+  alta: { label: 'Alta', color: '#B3261E' },
 };

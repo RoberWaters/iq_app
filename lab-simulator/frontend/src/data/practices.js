@@ -33,7 +33,7 @@ export const PRACTICES = [
     id: 7, number: 7, name: "Permanganimetría",
     fullName: "Determinación de Peróxido de Hidrógeno en Agua Oxigenada por Permanganimetría",
     description: "Determinación de la concentración de peróxido de hidrógeno en agua oxigenada comercial mediante titulación con permanganato de potasio 0.10 N.",
-    category: "Óxido-Reducción", difficulty: "alta", implemented: false, comingSoon: true,
+    category: "Óxido-Reducción", difficulty: "alta", implemented: true, comingSoon: false,
   },
   {
     id: 8, number: 8, name: "Yodimetría",

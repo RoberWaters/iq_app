@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Group, Line, Circle, Ellipse } from 'react-konva';
+import { shade, sphereFill } from './labTheme';
 
 /**
  * Liquid stream with projectile physics.
@@ -164,15 +165,17 @@ export default function PourAnimation({ fromX, fromY, toX, toY, isPouring, color
         points={streamPoints}
         closed
         fill={color}
-        opacity={visible ? 0.62 : 0}
+        stroke={shade(color, -0.4, 0.55)}
+        strokeWidth={0.5}
+        opacity={visible ? 0.7 : 0}
         lineJoin="round"
       />
       {/* Specular highlight along the jet */}
       <Line
         points={visible ? left : [fromX, fromY, fromX, fromY]}
         stroke="#FFFFFF"
-        strokeWidth={0.5}
-        opacity={visible ? 0.22 : 0}
+        strokeWidth={0.9}
+        opacity={visible ? 0.55 : 0}
         lineCap="round"
       />
 
@@ -183,7 +186,7 @@ export default function PourAnimation({ fromX, fromY, toX, toY, isPouring, color
           x={d.x}
           y={d.y}
           radius={d.r}
-          fill={color}
+          {...sphereFill(Math.max(0.5, d.r), color)}
           opacity={d.opacity}
         />
       ))}
@@ -196,7 +199,7 @@ export default function PourAnimation({ fromX, fromY, toX, toY, isPouring, color
           y={toY + 1}
           radiusX={r.rx}
           radiusY={r.ry}
-          stroke={color}
+          stroke={shade(color, -0.25)}
           strokeWidth={r.sw}
           opacity={r.opacity}
         />
@@ -209,7 +212,7 @@ export default function PourAnimation({ fromX, fromY, toX, toY, isPouring, color
           x={s.x}
           y={s.y}
           radius={s.r}
-          fill={color}
+          {...sphereFill(Math.max(0.5, s.r), color)}
           opacity={s.opacity}
         />
       ))}

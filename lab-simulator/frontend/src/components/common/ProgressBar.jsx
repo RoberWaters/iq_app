@@ -4,11 +4,12 @@ export default function ProgressBar({ value, max = 100, color = 'var(--color-pri
   return (
     <div style={{
       height, background: 'var(--color-border-light)',
-      borderRadius: height / 2, overflow: 'hidden',
+      borderRadius: 2, overflow: 'hidden',
+      boxShadow: 'inset 0 1px 1px rgba(20,26,32,0.08)',
     }}>
       <div style={{
         height: '100%', width: `${pct}%`,
-        background: color, borderRadius: height / 2,
+        background: color, borderRadius: 2,
         transition: 'width 0.5s ease',
       }} />
     </div>

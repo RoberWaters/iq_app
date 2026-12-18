@@ -1,4 +1,7 @@
-import { Group, Rect, Line, Text, Circle } from 'react-konva';
+import { Group, Rect, Line, Text, Circle, Ellipse } from 'react-konva';
+import {
+  PALETTE, MONO, glassBodyFill, glassStroke, liquidBodyFill, shade, hGradient, contactShadow,
+} from './labTheme';
 
 export default function GraduatedCylinder({
   x, y, capacity = 250, currentVolume = 0,
@@ -7,6 +10,9 @@ export default function GraduatedCylinder({
   tubeHeight = 280,
   baseWidth = 60,
   showGraduations = true,
+  // Rotation (deg, Konva clockwise) of the parent group when the cylinder is
+  // being tipped to pour: the liquid then stays level in WORLD space.
+  tiltDeg = 0,
 }) {
   const baseHeight = 10;
   const fillFraction = Math.min(1, Math.max(0, currentVolume / capacity));
@@ -16,7 +22,6 @@ export default function GraduatedCylinder({
   // Color: if custom liquidColor is passed, use it (for colored solutions);
   // otherwise use realistic near-transparent water
   const waterColor = liquidColor || '#B8D8E8';
-  const waterOpacity = liquidColor ? 0.55 : 0.38;
 
   // Meniscus geometry
   const meniscusDepth = 5;
@@ -46,6 +51,61 @@ export default function GraduatedCylinder({
   liquidPoints.push(rightX, liquidBottomY);
   liquidPoints.push(leftX, liquidBottomY);
 
+  // ── Tipped cylinder: liquid surface horizontal in world space ──────────
+  // Clip the inner tube rectangle with the half-plane below the surface
+  // (p · down ≥ c) and bisect c so the liquid keeps its area (volume).
+  const isTilted = Math.abs(tiltDeg) > 2 && hasLiquid;
+  let drawLiquidPts = liquidPoints;
+  let drawSurfacePts = meniscusLinePts;
+  if (isTilted) {
+    const th = (tiltDeg * Math.PI) / 180;
+    const dx = Math.sin(th);
+    const dy = Math.cos(th);
+    const T = y + 2;
+    const B = liquidBottomY;
+    const rect = [[leftX, T], [rightX, T], [rightX, B], [leftX, B]];
+    const target = Math.min(liquidW * liquidHeight, liquidW * (B - T));
+    const clip = (c) => {
+      const out = [];
+      const cut = [];
+      for (let i = 0; i < 4; i++) {
+        const a = rect[i];
+        const b = rect[(i + 1) % 4];
+        const fa = a[0] * dx + a[1] * dy - c;
+        const fb = b[0] * dx + b[1] * dy - c;
+        if (fa >= 0) out.push(a);
+        if ((fa >= 0) !== (fb >= 0)) {
+          const t = fa / (fa - fb);
+          const p2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          out.push(p2);
+          cut.push(p2);
+        }
+      }
+      return { out, cut };
+    };
+    const area = (poly) => {
+      let s2 = 0;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        s2 += a[0] * b[1] - b[0] * a[1];
+      }
+      return Math.abs(s2) / 2;
+    };
+    const proj = rect.map((r) => r[0] * dx + r[1] * dy);
+    let lo = Math.min(...proj);
+    let hi = Math.max(...proj);
+    for (let k = 0; k < 32; k++) {
+      const mid = (lo + hi) / 2;
+      if (area(clip(mid).out) > target) lo = mid; else hi = mid;
+    }
+    const { out, cut } = clip((lo + hi) / 2);
+    if (out.length >= 3) {
+      drawLiquidPts = out.flat();
+      drawSurfacePts = cut.length === 2 ? cut.flat() : [];
+    }
+  }
+
   // Rising bubbles (3 — always rendered, opacity-controlled)
   const bubbles = [0, 1, 2].map(i => {
     const phase = (animTime * 1.2 + i * 0.85) % 2.5;
@@ -53,7 +113,7 @@ export default function GraduatedCylinder({
     const bx = leftX + 5 + i * (liquidW * 0.33) + Math.sin(animTime * 2.5 + i * 2.1) * 2;
     const by = liquidBottomY - 5 - frac * Math.max(0, liquidHeight - 15);
     const r = 1.0 + Math.sin(frac * Math.PI) * 0.7;
-    const visible = isFlowing && hasLiquid && by > liquidTopY + 5 && liquidHeight > 25;
+    const visible = !isTilted && isFlowing && hasLiquid && by > liquidTopY + 5 && liquidHeight > 25;
     return {
       x: bx, y: by, r,
       opacity: visible ? 0.22 * Math.sin(frac * Math.PI) : 0,
@@ -79,8 +139,9 @@ export default function GraduatedCylinder({
       <Line
         key={`grad-${v}`}
         points={[tubeLeftInner, yPos, tubeLeftInner + lineLen, yPos]}
-        stroke="#5A6F82"
-        strokeWidth={isMajor ? 1 : 0.5}
+        stroke={PALETTE.engrave}
+        strokeWidth={isMajor ? 1 : 0.55}
+        listening={false}
       />
     );
 
@@ -92,126 +153,159 @@ export default function GraduatedCylinder({
           y={yPos - 5}
           text={String(v)}
           fontSize={8}
-          fill="#475569"
-          fontFamily="IBM Plex Mono"
+          fill={PALETTE.engraveText}
+          fontFamily={MONO}
+          fontStyle="500"
+          listening={false}
         />
       );
     }
   }
 
+  const tubeL = x - tubeWidth / 2;
+  const tubeR = x + tubeWidth / 2;
+  const baseY = y + tubeHeight;
+  const liquidFillProps = liquidColor
+    ? liquidBodyFill(waterColor, leftX, rightX, 0.62)
+    : liquidBodyFill('#CFE3EE', leftX, rightX, 0.42);
+
   return (
     <Group>
-      {/* Glass tube body */}
+      {/* Contact shadow */}
+      <Ellipse x={x} y={baseY + baseHeight + 1} {...contactShadow(baseWidth / 2 + 6)} />
+
+      {/* Glass tube body (thick borosilicate) */}
       <Rect
-        x={x - tubeWidth / 2} y={y}
+        x={tubeL} y={y}
         width={tubeWidth} height={tubeHeight}
-        fill="#E8F4FD"
-        stroke="#94A3B8" strokeWidth={1.5}
-        cornerRadius={[4, 4, 0, 0]}
+        {...glassBodyFill(tubeL, tubeR)}
+        cornerRadius={[3, 3, 0, 0]}
       />
 
       {/* Liquid with concave meniscus */}
       <Line
-        points={liquidPoints}
+        points={drawLiquidPts}
         closed
-        fill={waterColor}
-        opacity={hasLiquid ? waterOpacity : 0}
+        {...liquidFillProps}
+        opacity={hasLiquid ? 1 : 0}
+        listening={false}
       />
 
-      {/* Meniscus edge line (visible surface boundary) */}
+      {/* Meniscus: dark edge-on band + bright reflection under it */}
       <Line
-        points={meniscusLinePts}
-        stroke="#8FA8B8"
-        strokeWidth={0.8}
-        opacity={hasLiquid ? 0.45 : 0}
+        points={drawSurfacePts}
+        stroke={shade(liquidColor || '#9FB8C6', -0.45, 0.9)}
+        strokeWidth={1.2}
+        opacity={hasLiquid ? 0.7 : 0}
         lineCap="round"
+        listening={false}
+      />
+      <Line
+        points={drawSurfacePts}
+        y={1.6}
+        stroke="white"
+        strokeWidth={0.8}
+        opacity={hasLiquid ? 0.6 : 0}
+        lineCap="round"
+        listening={false}
       />
 
-      {/* Refraction highlight (left — white light bending through water + glass) */}
+      {/* Refraction highlight inside the liquid column */}
       <Rect
         x={leftX + 1}
         y={liquidTopY + meniscusDepth + 2}
-        width={5}
+        width={4}
         height={Math.max(0, liquidHeight - meniscusDepth - 4)}
         fill="white"
-        opacity={hasLiquid ? 0.16 : 0}
+        opacity={hasLiquid && !isTilted ? 0.18 : 0}
         cornerRadius={2}
+        listening={false}
       />
-
-      {/* Refraction highlight (center — subtle caustic stripe) */}
       <Rect
         x={x - 1}
         y={liquidTopY + meniscusDepth + 8}
         width={3}
         height={Math.max(0, liquidHeight - meniscusDepth - 16)}
         fill="white"
-        opacity={hasLiquid ? 0.07 : 0}
+        opacity={hasLiquid && !isTilted ? 0.07 : 0}
         cornerRadius={1}
+        listening={false}
       />
 
-      {/* Rising bubbles */}
+      {/* Rising micro-bubbles */}
       {bubbles.map((b, i) => (
         <Circle
           key={`bubble-${i}`}
           x={b.x} y={b.y} radius={b.r}
-          stroke="white" strokeWidth={0.5}
-          opacity={b.opacity}
+          stroke="white" strokeWidth={0.6}
+          fill="rgba(255,255,255,0.25)"
+          opacity={b.opacity * 1.6}
+          listening={false}
         />
       ))}
 
-      {/* Graduations */}
+      {/* Graduations (engraved) */}
       {showGraduations && graduations}
 
-      {/* Base */}
-      <Rect
-        x={x - baseWidth / 2} y={y + tubeHeight}
-        width={baseWidth} height={baseHeight}
-        fill="#CBD5E1"
-        stroke="#94A3B8" strokeWidth={1}
-        cornerRadius={[0, 0, 4, 4]}
-      />
+      {/* Wall thickness + outline */}
+      <Rect x={tubeL + 1.8} y={y + 2} width={tubeWidth - 3.6} height={tubeHeight - 3}
+        stroke="rgba(255,255,255,0.5)" strokeWidth={0.8} listening={false} />
+      <Rect x={tubeL} y={y} width={tubeWidth} height={tubeHeight}
+        cornerRadius={[3, 3, 0, 0]} {...glassStroke} listening={false} />
+      {/* Thick glass bottom */}
+      <Rect x={tubeL + 1} y={baseY - 4} width={tubeWidth - 2} height={4}
+        fill="rgba(110,140,160,0.35)" listening={false} />
 
-      {/* Rim at top of tube */}
-      <Line
-        points={[x - tubeWidth / 2, y, x + tubeWidth / 2, y]}
-        stroke="#94A3B8"
-        strokeWidth={2.5}
-      />
-
-      {/* Pour spout lip */}
-      <Line
-        points={[x - tubeWidth / 2 - 5, y, x - tubeWidth / 2, y]}
-        stroke="#94A3B8"
-        strokeWidth={2}
-        lineCap="round"
-      />
-
-      {/* Glass highlight (left) */}
-      <Rect
-        x={x - tubeWidth / 2 + 4} y={y + 10}
-        width={3} height={tubeHeight - 20}
-        fill="white" opacity={0.35}
-        cornerRadius={2}
-      />
-
-      {/* Glass highlight (right, subtle) */}
-      <Rect
-        x={x + tubeWidth / 2 - 8} y={y + 15}
-        width={2} height={tubeHeight - 30}
-        fill="white" opacity={0.15}
-        cornerRadius={2}
-      />
-
-      {/* Level marker dashed line */}
+      {/* Moulded foot */}
       <Line
         points={[
-          x - tubeWidth / 2 - 8, liquidTopY,
-          x + tubeWidth / 2 + 8, liquidTopY,
+          tubeL - 2, baseY,
+          tubeR + 2, baseY,
+          x + baseWidth / 2, baseY + baseHeight - 2,
+          x + baseWidth / 2, baseY + baseHeight,
+          x - baseWidth / 2, baseY + baseHeight,
+          x - baseWidth / 2, baseY + baseHeight - 2,
         ]}
-        stroke="#2563EB"
+        closed
+        {...hGradient(x - baseWidth / 2, x + baseWidth / 2, [
+          0, 'rgba(120,150,168,0.85)',
+          0.25, 'rgba(236,244,248,0.92)',
+          0.55, 'rgba(196,214,224,0.85)',
+          1, 'rgba(104,134,152,0.88)',
+        ])}
+        stroke={PALETTE.glassEdge}
+        strokeWidth={0.8}
+        listening={false}
+      />
+
+      {/* Beaded rim + pour spout */}
+      <Rect x={tubeL - 1.5} y={y - 2.5} width={tubeWidth + 3} height={4} cornerRadius={2}
+        {...hGradient(tubeL - 1.5, tubeR + 1.5, [0, 'rgba(120,150,168,0.9)', 0.3, 'rgba(240,246,250,0.95)', 1, 'rgba(120,150,168,0.9)'])}
+        stroke={PALETTE.glassEdge} strokeWidth={0.7} listening={false} />
+      <Line
+        points={[tubeL - 6, y - 3, tubeL - 1, y - 1, tubeL, y + 3]}
+        stroke={PALETTE.glassEdge}
+        strokeWidth={1.6}
+        lineCap="round"
+        lineJoin="round"
+        tension={0.4}
+        listening={false}
+      />
+
+      {/* Specular streaks */}
+      <Rect x={tubeL + 4} y={y + 10} width={3} height={tubeHeight - 20}
+        fill="white" opacity={0.5} cornerRadius={1.5} listening={false} />
+      <Rect x={tubeR - 7} y={y + 15} width={1.4} height={tubeHeight - 30}
+        fill="white" opacity={0.25} cornerRadius={1} listening={false} />
+
+      {/* Level marker dashed line (functional overlay) */}
+      <Line
+        points={[tubeL - 8, liquidTopY, tubeR + 8, liquidTopY]}
+        stroke="#1F5FAD"
         strokeWidth={1}
         dash={[4, 3]}
-        opacity={hasLiquid ? 1 : 0}
+        opacity={hasLiquid && !isTilted ? 0.9 : 0}
+        listening={false}
       />
     </Group>
   );

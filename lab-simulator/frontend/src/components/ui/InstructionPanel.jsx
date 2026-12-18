@@ -18,7 +18,7 @@ export default function InstructionPanel({ title, steps, currentStep }) {
               gap: '10px',
               padding: '10px 12px',
               borderRadius: 'var(--radius-md)',
-              background: isActive ? '#EFF6FF' : isCompleted ? '#F0FDF4' : 'transparent',
+              background: isActive ? '#EEF2F7' : isCompleted ? '#EEF5F0' : 'transparent',
               border: isActive ? '1px solid var(--color-primary)' : '1px solid transparent',
             }}>
               <div style={{

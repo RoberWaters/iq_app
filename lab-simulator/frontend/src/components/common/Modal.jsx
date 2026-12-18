@@ -10,15 +10,15 @@ export default function Modal({ isOpen, onClose, title, children }) {
           exit={{ opacity: 0 }}
           style={{
             position: 'fixed', inset: 0, zIndex: 1000,
-            background: 'rgba(0,0,0,0.4)',
+            background: 'rgba(14,18,22,0.52)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
           onClick={onClose}
         >
           <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
+            initial={{ scale: 0.97, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
+            exit={{ scale: 0.97, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
             style={{
               background: 'var(--color-surface)',
@@ -27,6 +27,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
               maxWidth: '500px',
               width: '90%',
               boxShadow: 'var(--shadow-lg)',
+              border: '1px solid var(--color-border)',
             }}
           >
             {title && <h3 style={{ marginBottom: '16px', fontSize: '1.2rem' }}>{title}</h3>}

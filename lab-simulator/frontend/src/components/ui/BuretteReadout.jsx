@@ -12,15 +12,19 @@ export default function BuretteReadout() {
       boxShadow: 'var(--shadow-sm)',
       border: '1px solid var(--color-border)',
     }}>
-      <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+      <div style={{
+        fontFamily: 'var(--font-sans)', fontSize: '0.7rem', fontWeight: 600,
+        letterSpacing: '0.08em', textTransform: 'uppercase',
+        color: 'var(--color-text-secondary)', marginBottom: '4px',
+      }}>
         Lectura de bureta
       </div>
-      <div style={{ fontSize: '2rem', fontWeight: 600, color: 'var(--color-primary)' }}>
+      <div style={{ fontSize: '2rem', fontWeight: 600, color: 'var(--color-primary)', fontVariantNumeric: 'tabular-nums' }}>
         {volumeAdded.toFixed(2)} <span style={{ fontSize: '0.9rem', fontWeight: 400 }}>mL</span>
       </div>
       <div style={{
         marginTop: '8px',
-        height: '4px',
+        height: '3px',
         background: 'var(--color-border-light)',
         borderRadius: '2px',
         overflow: 'hidden',

@@ -9,6 +9,7 @@ import AssemblyBench from '../canvas/AssemblyBench';
 import SequentialAssemblyBench from '../canvas/SequentialAssemblyBench';
 import RefluxBench from '../canvas/RefluxBench';
 import BottleBench from '../canvas/BottleBench';
+import useElementWidth from '../../hooks/useElementWidth';
 import Button from '../common/Button';
 import { getFlaskCapacity } from '../../utils/flaskCapacity';
 import '../../styles/stages.css';
@@ -120,6 +121,7 @@ function InteractiveAssemblyView({
   } = assembly;
   const [showSummary, setShowSummary] = useState(false);
   const [pouringStep1, setPouringStep1] = useState(false);
+  const [canvasRef, canvasWidth] = useElementWidth(600, 500);
 
   // ── Bottle measurement state for sub-step 2 (buffer from amber bottle) ──
   const bufferStep = steps[1]; // second step = buffer (index 1)
@@ -366,7 +368,7 @@ function InteractiveAssemblyView({
                 disabled={isAnimating}
                 style={{
                   background: 'none',
-                  border: '1px solid #CBD5E1',
+                  border: '1px solid #BCC5CE',
                   borderRadius: 'var(--radius-md)',
                   padding: '4px 12px',
                   fontSize: '0.8rem',
@@ -387,11 +389,11 @@ function InteractiveAssemblyView({
                 </p>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#EFF6FF',
+                  background: '#EEF2F7',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BFDBFE',
+                  border: '1px solid #C3D1E0',
                   fontSize: '0.85rem',
-                  color: '#1D4ED8',
+                  color: '#174A87',
                 }}>
                   Mantén presionada la probeta en el canvas para vaciarla en el Erlenmeyer
                 </div>
@@ -403,11 +405,11 @@ function InteractiveAssemblyView({
               <div>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BBF7D0',
+                  border: '1px solid #C3DCCB',
                   fontSize: '0.85rem',
-                  color: '#166534',
+                  color: '#22573a',
                   marginBottom: '10px',
                 }}>
                   ✓ Agua transferida al Erlenmeyer
@@ -456,11 +458,11 @@ function InteractiveAssemblyView({
 
                 <div style={{
                   padding: '8px 12px',
-                  background: '#EFF6FF',
+                  background: '#EEF2F7',
                   borderRadius: 'var(--radius-md)',
                   fontSize: '0.85rem',
-                  color: '#1D4ED8',
-                  border: '1px solid #BFDBFE',
+                  color: '#174A87',
+                  border: '1px solid #C3D1E0',
                   marginBottom: '8px',
                 }}>
                   Se recomiendan {bottleTarget} mL
@@ -468,11 +470,11 @@ function InteractiveAssemblyView({
 
                 <div style={{
                   padding: '10px 14px',
-                  background: '#EFF6FF',
+                  background: '#EEF2F7',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BFDBFE',
+                  border: '1px solid #C3D1E0',
                   fontSize: '0.85rem',
-                  color: '#1D4ED8',
+                  color: '#174A87',
                 }}>
                   {bottleVolume < minDrainThreshold
                     ? 'Mantén presionado el frasco en el canvas para llenar la probeta'
@@ -497,11 +499,11 @@ function InteractiveAssemblyView({
                 </div>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#EFF6FF',
+                  background: '#EEF2F7',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BFDBFE',
+                  border: '1px solid #C3D1E0',
                   fontSize: '0.85rem',
-                  color: '#1D4ED8',
+                  color: '#174A87',
                 }}>
                   {bottleVolume > 0
                     ? 'Mantén presionada la probeta para verter al matraz'
@@ -516,11 +518,11 @@ function InteractiveAssemblyView({
               <div>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BBF7D0',
+                  border: '1px solid #C3DCCB',
                   fontSize: '0.85rem',
-                  color: '#166534',
+                  color: '#22573a',
                   marginBottom: '10px',
                 }}>
                   ✓ Tampón pH 10 agregado al Erlenmeyer
@@ -556,11 +558,11 @@ function InteractiveAssemblyView({
 
                 <div style={{
                   padding: '6px 10px',
-                  background: '#EFF6FF',
+                  background: '#EEF2F7',
                   borderRadius: 'var(--radius-md)',
                   fontSize: '0.8rem',
-                  color: '#1D4ED8',
-                  border: '1px solid #BFDBFE',
+                  color: '#174A87',
+                  border: '1px solid #C3D1E0',
                   marginBottom: '8px',
                 }}>
                   Se recomiendan {assemblyConfig?.indicator?.defaultDrops || 5} gotas
@@ -568,11 +570,11 @@ function InteractiveAssemblyView({
 
                 <div style={{
                   padding: '10px 14px',
-                  background: '#EFF6FF',
+                  background: '#EEF2F7',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BFDBFE',
+                  border: '1px solid #C3D1E0',
                   fontSize: '0.85rem',
-                  color: '#1D4ED8',
+                  color: '#174A87',
                   marginBottom: '8px',
                 }}>
                   Haz clic sobre el frasco de indicador en el canvas
@@ -581,11 +583,11 @@ function InteractiveAssemblyView({
                 {dropCount > 0 && !(stirrerOn && stirBarInFlask) && (
                   <div style={{
                     padding: '8px 12px',
-                    background: '#FEF3C7',
+                    background: '#F6EFDF',
                     borderRadius: 'var(--radius-md)',
                     fontSize: '0.8rem',
-                    color: '#92400E',
-                    border: '1px solid #FDE68A',
+                    color: '#6E4A12',
+                    border: '1px solid #E5D3A6',
                     marginBottom: '8px',
                   }}>
                     Enciende el agitador magnético para mezclar uniformemente
@@ -608,15 +610,15 @@ function InteractiveAssemblyView({
               <div>
                 <div style={{
                   padding: '12px 16px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BBF7D0',
+                  border: '1px solid #C3DCCB',
                   marginBottom: '12px',
                 }}>
-                  <div style={{ fontWeight: 600, marginBottom: '8px', color: '#166534' }}>
+                  <div style={{ fontWeight: 600, marginBottom: '8px', color: '#22573a' }}>
                     Montaje completo
                   </div>
-                  <div style={{ fontSize: '0.85rem', color: '#15803D', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ fontSize: '0.85rem', color: '#276B43', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <span>Agua: {measuredValue || 100} mL</span>
                     <span>Tampón pH 10: {bufferAmount} mL</span>
                     <span>Indicador NET: {dropCount} gotas</span>
@@ -628,11 +630,11 @@ function InteractiveAssemblyView({
                     {warnings.map((w, i) => (
                       <div key={i} style={{
                         padding: '8px 12px',
-                        background: '#FEF3C7',
+                        background: '#F6EFDF',
                         borderRadius: 'var(--radius-md)',
                         fontSize: '0.8rem',
-                        color: '#92400E',
-                        border: '1px solid #FDE68A',
+                        color: '#6E4A12',
+                        border: '1px solid #E5D3A6',
                       }}>
                         {w}
                       </div>
@@ -649,10 +651,10 @@ function InteractiveAssemblyView({
         </div>
 
         {/* Right: Interactive Canvas */}
-        <div className="titration-canvas-wrapper">
+        <div className="titration-canvas-wrapper" ref={canvasRef}>
           {currentSubStep === 1 ? (
             <BottleBench
-              width={600}
+              width={canvasWidth}
               height={480}
               currentVolume={cylinderLevel}
               maxVolume={maxCapacity}
@@ -660,6 +662,8 @@ function InteractiveAssemblyView({
               liquidColor="#C8E4F4"
               showBottle={false}
               showFlask={true}
+              flaskLabel="Erlenmeyer 250 mL"
+              flaskContentLabel=""
               flaskFillLevel={erlenmeyerFill}
               flaskLiquidColor={erlenmeyerColor}
               isDraining={pouringStep1}
@@ -667,7 +671,7 @@ function InteractiveAssemblyView({
             />
           ) : currentSubStep === 2 && isBottleBuffer ? (
             <BottleBench
-              width={600}
+              width={canvasWidth}
               height={480}
               currentVolume={bottleVolume}
               maxVolume={bottleCapacity}
@@ -675,6 +679,8 @@ function InteractiveAssemblyView({
               liquidColor={bufferStep?.liquidColor || '#E8E0D0'}
               sampleName={bufferStep?.bottleLabel || 'Tampón\npH 10'}
               showFlask={true}
+              flaskLabel="Erlenmeyer 250 mL"
+              flaskContentLabel=""
               flaskFillLevel={computedFlaskFill}
               flaskLiquidColor={erlenmeyerColor}
               isDraining={cylinderDraining}
@@ -684,7 +690,7 @@ function InteractiveAssemblyView({
             />
           ) : (
             <AssemblyBench
-              width={500}
+              width={canvasWidth}
               height={currentSubStep === 3 || showSummary ? 550 : 480}
               currentStep={showSummary ? 5 : currentSubStep === 1 ? 2 : currentSubStep === 3 ? 4 : currentSubStep}
               isAnimating={isAnimating}
@@ -721,18 +727,18 @@ const COOL_DURATION_SIM = 15 * 60;   // 15 min cooling to room temperature (simu
 const TIMER_SPEEDS = [1, 30, 120];   // playback multipliers (×1 = real time; ×120 ≈ fast)
 
 const REFLUX_THEME = {
-  accent: '#EA580C',
-  accentGrad: 'linear-gradient(90deg, #EA580C, #F97316)',
-  accentBg: '#FFF7ED',
-  accentBorder: '#FED7AA',
-  accentText: '#9A3412',
+  accent: '#A4521E',
+  accentGrad: 'linear-gradient(90deg, #A4521E, #B8652A)',
+  accentBg: '#F7F0EA',
+  accentBorder: '#E4CDB8',
+  accentText: '#7C3A16',
 };
 const COOL_THEME = {
-  accent: '#2563EB',
-  accentGrad: 'linear-gradient(90deg, #2563EB, #3B82F6)',
-  accentBg: '#EFF6FF',
-  accentBorder: '#BFDBFE',
-  accentText: '#1E40AF',
+  accent: '#1F5FAD',
+  accentGrad: 'linear-gradient(90deg, #1F5FAD, #3A72B8)',
+  accentBg: '#EEF2F7',
+  accentBorder: '#C3D1E0',
+  accentText: '#174A87',
 };
 
 /**
@@ -798,15 +804,15 @@ function StepTimerPanel({ timer, speeds, runningLabel, doneLabel, theme }) {
     <div>
       <div style={{
         padding: '16px',
-        background: done ? '#F0FDF4' : theme.accentBg,
+        background: done ? '#EEF5F0' : theme.accentBg,
         borderRadius: 'var(--radius-md)',
-        border: `1px solid ${done ? '#BBF7D0' : theme.accentBorder}`,
+        border: `1px solid ${done ? '#C3DCCB' : theme.accentBorder}`,
         marginBottom: '12px',
         textAlign: 'center',
       }}>
         <div style={{
           fontSize: '0.75rem',
-          color: done ? '#166534' : theme.accentText,
+          color: done ? '#22573a' : theme.accentText,
           marginBottom: '6px',
           fontWeight: 600,
           textTransform: 'uppercase',
@@ -818,16 +824,16 @@ function StepTimerPanel({ timer, speeds, runningLabel, doneLabel, theme }) {
           fontFamily: 'var(--font-mono)',
           fontSize: '2rem',
           fontWeight: 700,
-          color: done ? '#16A34A' : theme.accent,
+          color: done ? '#2E7D4F' : theme.accent,
           lineHeight: 1,
         }}>
           {done ? '00:00' : `${String(minLeft).padStart(2, '0')}:${String(secLeft).padStart(2, '0')}`}
         </div>
-        <div style={{ marginTop: '10px', height: '6px', background: '#E5E7EB', borderRadius: '3px', overflow: 'hidden' }}>
+        <div style={{ marginTop: '10px', height: '6px', background: '#D3D9DF', borderRadius: '3px', overflow: 'hidden' }}>
           <div style={{
             height: '100%',
             width: `${progress * 100}%`,
-            background: done ? 'linear-gradient(90deg, #16A34A, #22C55E)' : theme.accentGrad,
+            background: done ? 'linear-gradient(90deg, #2E7D4F, #3D8F5E)' : theme.accentGrad,
             borderRadius: '3px',
             transition: 'width 0.3s ease',
           }} />
@@ -929,6 +935,7 @@ function SequentialAssemblyView({
   // Phase 1: hold bottle on canvas → fill cylinder
   // Phase 2: hold cylinder on canvas → pour to flask
   const isBottleStep = currentStep?.action === 'measure_with_bottle';
+  const [canvasRef, canvasWidth] = useElementWidth(600, 500);
   const [bottleVolume, setBottleVolume] = useState(0);
   const [bottleFilling, setBottleFilling] = useState(false);
   // Brief bottle-tilt animation after a ± button press. Kept apart from
@@ -1209,7 +1216,7 @@ function SequentialAssemblyView({
                   onClick={handleReset}
                   style={{
                     background: 'none',
-                    border: '1px solid #CBD5E1',
+                    border: '1px solid #BCC5CE',
                     borderRadius: 'var(--radius-md)',
                     padding: '4px 12px',
                     fontSize: '0.8rem',
@@ -1235,11 +1242,11 @@ function SequentialAssemblyView({
                 {currentStep.criticalNote && (
                   <div style={{
                     padding: '10px 14px',
-                    background: '#FEF3C7',
+                    background: '#F6EFDF',
                     borderRadius: 'var(--radius-md)',
                     fontSize: '0.8rem',
-                    color: '#92400E',
-                    border: '1px solid #FDE68A',
+                    color: '#6E4A12',
+                    border: '1px solid #E5D3A6',
                     marginBottom: '12px',
                   }}>
                     {currentStep.criticalNote}
@@ -1324,11 +1331,11 @@ function SequentialAssemblyView({
                       }}>
                         {dropCount}
                         {currentStep.drops ? (
-                          <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#6B7280', marginLeft: 6 }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#5B6672', marginLeft: 6 }}>
                             / {currentStep.drops}
                           </span>
                         ) : autoDropping ? (
-                          <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#6B7280', marginLeft: 6 }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 400, color: '#5B6672', marginLeft: 6 }}>
                             / {autoDropTargetRef.current}
                           </span>
                         ) : null}
@@ -1337,11 +1344,11 @@ function SequentialAssemblyView({
 
                     <div style={{
                       padding: '10px 14px',
-                      background: '#EFF6FF',
+                      background: '#EEF2F7',
                       borderRadius: 'var(--radius-md)',
-                      border: '1px solid #BFDBFE',
+                      border: '1px solid #C3D1E0',
                       fontSize: '0.85rem',
-                      color: '#1D4ED8',
+                      color: '#174A87',
                       marginBottom: '12px',
                     }}>
                       {assemblyMode === 'reflux'
@@ -1355,11 +1362,11 @@ function SequentialAssemblyView({
                         display: 'flex', gap: '8px', alignItems: 'center',
                         marginBottom: '12px',
                         padding: '10px 12px',
-                        background: '#FFFBEB',
+                        background: '#F8F4EA',
                         borderRadius: 'var(--radius-md)',
-                        border: '1px solid #FDE68A',
+                        border: '1px solid #E5D3A6',
                       }}>
-                        <label style={{ fontSize: '0.85rem', color: '#92400E', whiteSpace: 'nowrap' }}>
+                        <label style={{ fontSize: '0.85rem', color: '#6E4A12', whiteSpace: 'nowrap' }}>
                           Gotero automático:
                         </label>
                         <input
@@ -1372,7 +1379,7 @@ function SequentialAssemblyView({
                           placeholder="N°"
                           style={{
                             width: '60px', padding: '4px 8px',
-                            border: '1px solid #D1D5DB', borderRadius: '6px',
+                            border: '1px solid #BCC5CE', borderRadius: '6px',
                             fontFamily: 'var(--font-mono)', fontSize: '0.9rem',
                             textAlign: 'center',
                           }}
@@ -1402,7 +1409,10 @@ function SequentialAssemblyView({
                 )}
 
                 {/* Bottle measurement step — canvas-driven interactions */}
-                {currentStep.action === 'measure_with_bottle' && !drainStarted && !pendingAdvance && (
+                {/* Also shown while draining (controls disabled) so the panel keeps its
+                    height: hiding them shrank the page and scrolled the canvas
+                    out from under the pointer mid-pour. */}
+                {currentStep.action === 'measure_with_bottle' && !pendingAdvance && (
                   <div>
                     {/* Volume readout */}
                     <div style={{
@@ -1419,39 +1429,39 @@ function SequentialAssemblyView({
                     <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
                       {bottleCapacity <= 10 ? (
                         <>
-                          <Button onClick={() => adjustBottle(-0.2)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume < 0.2}>-0.2</Button>
-                          <Button onClick={() => adjustBottle(-0.1)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume < 0.1}>-0.1</Button>
-                          <Button onClick={() => adjustBottle(0.1)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume >= bottleCapacity}>+0.1</Button>
-                          <Button onClick={() => adjustBottle(0.2)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume > bottleCapacity - 0.2}>+0.2</Button>
+                          <Button onClick={() => adjustBottle(-0.2)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume < 0.2}>-0.2</Button>
+                          <Button onClick={() => adjustBottle(-0.1)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume < 0.1}>-0.1</Button>
+                          <Button onClick={() => adjustBottle(0.1)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume >= bottleCapacity}>+0.1</Button>
+                          <Button onClick={() => adjustBottle(0.2)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume > bottleCapacity - 0.2}>+0.2</Button>
                         </>
                       ) : bottleCapacity >= 100 ? (
                         <>
-                          <Button onClick={() => adjustBottle(-5)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume < 5}>-5</Button>
-                          <Button onClick={() => adjustBottle(-1)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume < 1}>-1</Button>
-                          <Button onClick={() => adjustBottle(1)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume >= bottleCapacity}>+1</Button>
-                          <Button onClick={() => adjustBottle(5)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume > bottleCapacity - 5}>+5</Button>
+                          <Button onClick={() => adjustBottle(-5)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume < 5}>-5</Button>
+                          <Button onClick={() => adjustBottle(-1)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume < 1}>-1</Button>
+                          <Button onClick={() => adjustBottle(1)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume >= bottleCapacity}>+1</Button>
+                          <Button onClick={() => adjustBottle(5)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume > bottleCapacity - 5}>+5</Button>
                         </>
                       ) : (
                         <>
-                          <Button onClick={() => adjustBottle(-1)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume < 1}>-1</Button>
-                          <Button onClick={() => adjustBottle(-0.5)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume < 0.5}>-0.5</Button>
-                          <Button onClick={() => adjustBottle(0.5)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume >= bottleCapacity}>+0.5</Button>
-                          <Button onClick={() => adjustBottle(1)} variant="outline" style={{ flex: 1 }} disabled={bottleFilling || bottleVolume > bottleCapacity - 1}>+1</Button>
+                          <Button onClick={() => adjustBottle(-1)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume < 1}>-1</Button>
+                          <Button onClick={() => adjustBottle(-0.5)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume < 0.5}>-0.5</Button>
+                          <Button onClick={() => adjustBottle(0.5)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume >= bottleCapacity}>+0.5</Button>
+                          <Button onClick={() => adjustBottle(1)} variant="outline" style={{ flex: 1 }} disabled={drainStarted || bottleFilling || bottleVolume > bottleCapacity - 1}>+1</Button>
                         </>
                       )}
                     </div>
 
-                    <Button onClick={resetBottle} variant="outline" style={{ width: '100%', marginBottom: '8px' }} disabled={bottleFilling || bottleVolume < 0.1}>
+                    <Button onClick={resetBottle} variant="outline" style={{ width: '100%', marginBottom: '8px' }} disabled={drainStarted || bottleFilling || bottleVolume < 0.1}>
                       Vaciar probeta
                     </Button>
 
                     <div style={{
                       padding: '8px 12px',
-                      background: '#EFF6FF',
+                      background: '#EEF2F7',
                       borderRadius: 'var(--radius-md)',
                       fontSize: '0.85rem',
-                      color: '#1D4ED8',
-                      border: '1px solid #BFDBFE',
+                      color: '#174A87',
+                      border: '1px solid #C3D1E0',
                       marginBottom: '8px',
                     }}>
                       Se recomiendan {bottleTarget} mL
@@ -1459,44 +1469,19 @@ function SequentialAssemblyView({
 
                     <div style={{
                       padding: '10px 14px',
-                      background: '#EFF6FF',
+                      background: '#EEF2F7',
                       borderRadius: 'var(--radius-md)',
-                      border: '1px solid #BFDBFE',
+                      border: '1px solid #C3D1E0',
                       fontSize: '0.85rem',
-                      color: '#1D4ED8',
+                      color: '#174A87',
                     }}>
-                      {bottleVolume < minDrainThreshold
-                        ? `Mantén presionado el frasco en el canvas para llenar la probeta →`
-                        : 'Mantén presionada la probeta en el canvas para verter al matraz →'
-                      }
-                    </div>
-                  </div>
-                )}
-
-                {/* Draining cylinder to flask */}
-                {currentStep.action === 'measure_with_bottle' && drainStarted && !pendingAdvance && (
-                  <div>
-                    <div style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '1.8rem',
-                      fontWeight: 700,
-                      color: 'var(--color-primary)',
-                      textAlign: 'center',
-                      marginBottom: '8px',
-                    }}>
-                      {bottleCapacity <= 10 ? bottleVolume.toFixed(2) : bottleVolume.toFixed(1)} mL
-                    </div>
-                    <div style={{
-                      padding: '10px 14px',
-                      background: '#EFF6FF',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid #BFDBFE',
-                      fontSize: '0.85rem',
-                      color: '#1D4ED8',
-                    }}>
-                      {bottleVolume > 0
-                        ? 'Mantén presionada la probeta para verter al matraz →'
-                        : 'Vertido completo'
+                      {drainStarted
+                        ? (bottleVolume > 0
+                          ? 'Mantén presionada la probeta para verter al matraz →'
+                          : 'Vertido completo')
+                        : bottleVolume < minDrainThreshold
+                          ? `Mantén presionado el frasco en el canvas para llenar la probeta →`
+                          : 'Mantén presionada la probeta en el canvas para verter al matraz →'
                       }
                     </div>
                   </div>
@@ -1506,11 +1491,11 @@ function SequentialAssemblyView({
                 {!['attach_condenser', 'cool', 'reflux', 'add_indicator', 'measure_with_bottle'].includes(currentStep.action) && !pendingAdvance && (
                   <div style={{
                     padding: '10px 14px',
-                    background: '#EFF6FF',
+                    background: '#EEF2F7',
                     borderRadius: 'var(--radius-md)',
-                    border: '1px solid #BFDBFE',
+                    border: '1px solid #C3D1E0',
                     fontSize: '0.85rem',
-                    color: '#1D4ED8',
+                    color: '#174A87',
                   }}>
                     {currentStep.action === 'cover'
                       ? 'Haz clic sobre el papel aluminio en el canvas para colocar →'
@@ -1526,16 +1511,16 @@ function SequentialAssemblyView({
                   <div style={{ marginTop: '12px' }}>
                     <div style={{
                       padding: '10px 14px',
-                      background: '#F0FDF4',
+                      background: '#EEF5F0',
                       borderRadius: 'var(--radius-md)',
-                      border: '1px solid #BBF7D0',
+                      border: '1px solid #C3DCCB',
                       fontSize: '0.85rem',
-                      color: '#166534',
+                      color: '#22573a',
                       marginBottom: '10px',
                     }}>
                       ✓ Paso completado
                       {currentStepIndex + 1 < totalSteps && (
-                        <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#4B5563' }}>
+                        <div style={{ marginTop: '6px', fontSize: '0.8rem', color: '#47515C' }}>
                           Siguiente: {steps[currentStepIndex + 1]?.description}
                         </div>
                       )}
@@ -1557,15 +1542,15 @@ function SequentialAssemblyView({
               <div>
                 <div style={{
                   padding: '12px 16px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid #BBF7D0',
+                  border: '1px solid #C3DCCB',
                   marginBottom: '12px',
                 }}>
-                  <div style={{ fontWeight: 600, marginBottom: '8px', color: '#166534' }}>
+                  <div style={{ fontWeight: 600, marginBottom: '8px', color: '#22573a' }}>
                     Montaje completo
                   </div>
-                  <div style={{ fontSize: '0.85rem', color: '#15803D', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ fontSize: '0.85rem', color: '#276B43', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {steps.map((step, i) => (
                       <span key={i}>{step.description}</span>
                     ))}
@@ -1581,10 +1566,10 @@ function SequentialAssemblyView({
         </div>
 
         {/* Right: Canvas — bottle measurement, reflux, or drag assembly */}
-        <div className="titration-canvas-wrapper">
+        <div className="titration-canvas-wrapper" ref={canvasRef}>
           {isBottleStep ? (
             <BottleBench
-              width={600}
+              width={canvasWidth}
               height={400}
               currentVolume={bottleVolume}
               maxVolume={bottleCapacity}
@@ -1611,7 +1596,7 @@ function SequentialAssemblyView({
           ) : assemblyMode === 'reflux' && isIndicatorStep ? (
             // Indicator step (phenolphthalein): magnetic stirrer + dropper, like Practice 5.
             <AssemblyBench
-              width={500}
+              width={canvasWidth}
               height={520}
               currentStep={4}
               isAnimating={isDropping}
@@ -1631,7 +1616,7 @@ function SequentialAssemblyView({
             />
           ) : assemblyMode === 'reflux' ? (
             <RefluxBench
-              width={500}
+              width={canvasWidth}
               height={400}
               flaskState={flaskState}
               isAnimating={isAnimating}
@@ -1649,7 +1634,7 @@ function SequentialAssemblyView({
             />
           ) : (
             <SequentialAssemblyBench
-              width={500}
+              width={canvasWidth}
               height={400}
               flaskState={flaskState}
               isAnimating={isAnimating}

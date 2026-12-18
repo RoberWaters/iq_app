@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { Group, Rect, Line, Circle } from 'react-konva';
 import Konva from 'konva';
+import { vGradient } from './labTheme';
 
 /**
  * Draggable magnetic stir bar (magneto).
@@ -160,16 +161,17 @@ export default function StirBar({
           y={-BAR_H / 2}
           width={BAR_W}
           height={BAR_H}
-          fill="#F3F4F6"
-          stroke="#9CA3AF"
-          strokeWidth={1}
+          {...vGradient(-BAR_H / 2, BAR_H / 2, [0, '#FFFFFF', 0.35, '#F1F3F5', 0.8, '#C9CED3', 1, '#A9B0B7'])}
+          stroke="#7E868E"
+          strokeWidth={0.7}
           cornerRadius={BAR_R}
         />
         {/* Magnet stripe (dark center) */}
         <Line
           points={[-BAR_W / 2 + 5, 0, BAR_W / 2 - 5, 0]}
-          stroke="#374151"
-          strokeWidth={2.5}
+          stroke="#B8BEC4"
+          strokeWidth={1}
+          opacity={0.6}
           lineCap="round"
         />
         {/* Highlight */}
@@ -211,16 +213,17 @@ export default function StirBar({
           y={-BAR_H / 2}
           width={BAR_W}
           height={BAR_H}
-          fill="#E5E7EB"
-          stroke="#9CA3AF"
-          strokeWidth={0.8}
+          {...vGradient(-BAR_H / 2, BAR_H / 2, [0, '#FFFFFF', 0.35, '#F1F3F5', 0.8, '#C9CED3', 1, '#A9B0B7'])}
+          stroke="#7E868E"
+          strokeWidth={0.6}
           cornerRadius={BAR_R}
         />
         {/* Magnet stripe */}
         <Line
           points={[-BAR_W / 2 + 5, 0, BAR_W / 2 - 5, 0]}
-          stroke="#374151"
-          strokeWidth={2}
+          stroke="#B8BEC4"
+          strokeWidth={1}
+          opacity={0.6}
           lineCap="round"
         />
         {/* Highlight */}

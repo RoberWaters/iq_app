@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { Stage, Layer } from 'react-konva';
 import Burette from './Burette';
+import LabEnvironment from './LabEnvironment';
 import Erlenmeyer from './Erlenmeyer';
 import DropAnimation from './DropAnimation';
 import PourAnimation from './PourAnimation';
@@ -143,6 +144,49 @@ export default function LabBench({ width = 500, height = 650 }) {
     ? mixBaseSpotOpaRef.current * (1 - mixingProgress)
     : rawSpotOpacity;
 
+  // ── Transient drop spot (P7 permanganate) ───────────────────────────────
+  // Before the equivalence point each KMnO₄ drop looks blackish-violet where
+  // it lands and then fades as MnO₄⁻ is reduced to colourless Mn²⁺. The spot
+  // is re-armed on every drop and held while the stream runs; it fades faster
+  // when the stirrer is mixing. Past the endpoint the excess persists, so the
+  // regular unmixed-colour spot (above) takes over.
+  const transientColor = titrationConfig.transientDropColor || null;
+  const [transientOpacity, setTransientOpacity] = useState(0);
+  const transientRafRef = useRef(null);
+  const transientPulseRef = useRef(0);
+  const TRANSIENT_PEAK = 0.75;
+
+  useEffect(() => {
+    if (!transientColor || dropSeq === 0 || progress >= 1) return;
+    transientPulseRef.current = performance.now();
+    setTransientOpacity(TRANSIENT_PEAK);
+  }, [dropSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!transientColor) return undefined;
+    if (isDropping && progress < 1) {
+      // Stream running: keep the dark plume at its peak
+      transientPulseRef.current = performance.now();
+      setTransientOpacity(TRANSIENT_PEAK);
+    }
+    return undefined;
+  }, [transientColor, isDropping, volumeAdded, progress]);
+
+  useEffect(() => {
+    if (!transientColor || transientOpacity <= 0 || isDropping) return undefined;
+    const fadeMs = isStirring ? 600 : 1800;
+    const tick = (now) => {
+      const t = Math.min(1, (now - transientPulseRef.current) / fadeMs);
+      const next = TRANSIENT_PEAK * (1 - t);
+      setTransientOpacity(next <= 0.01 ? 0 : next);
+      if (t < 1) transientRafRef.current = requestAnimationFrame(tick);
+    };
+    transientRafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (transientRafRef.current) cancelAnimationFrame(transientRafRef.current);
+    };
+  }, [transientColor, transientOpacity > 0, isDropping, isStirring]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Precipitate layers — support static and dynamic (growing) layers
   const rawLayers = titrationConfig.precipitate?.layers || [];
   const precipitateLayers = rawLayers.map(layer => {
@@ -189,6 +233,9 @@ export default function LabBench({ width = 500, height = 650 }) {
     <div className="lab-bench-container">
       <Stage width={width} height={height}>
         <Layer>
+          {/* Lab room: tiled wall + epoxy bench (purely decorative) */}
+          <LabEnvironment width={width} height={height} benchY={benchY} />
+
           {/* Burette */}
           <Burette
             x={buretteX}
@@ -253,6 +300,19 @@ export default function LabBench({ width = 500, height = 650 }) {
             fillLevel={flaskFillLevel}
             color={currentColor}
             opacity={spotOpacity}
+          />
+
+          {/* Transient dark spot of each titrant drop that fades on reacting
+              (permanganate) — always rendered, opacity 0 when unused */}
+          <IndicatorDiffusion
+            x={erlenmeyerX}
+            y={erlenmeyerY}
+            neckHeight={neckHeight}
+            bodyHeight={bodyHeight}
+            bodyWidth={bodyWidth}
+            fillLevel={flaskFillLevel}
+            color={transientColor || '#000000'}
+            opacity={transientColor ? transientOpacity : 0}
           />
 
           {/* Liquid stirring effect (vortex + swirl lines when stirrer is on) */}

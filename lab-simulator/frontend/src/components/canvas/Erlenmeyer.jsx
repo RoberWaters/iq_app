@@ -1,5 +1,8 @@
 import { Group, Line, Rect, Ellipse, Text } from 'react-konva';
 import LiquidFill from './LiquidFill';
+import {
+  PALETTE, MONO, glassBodyFill, glassStroke, glassInnerStroke, hGradient, contactShadow,
+} from './labTheme';
 
 /**
  * Erlenmeyer flask — realistic borosilicate look with graduations.
@@ -76,9 +79,10 @@ export default function Erlenmeyer({
     gradMarks.push(
       <Line
         key={`tick-${i}`}
-        points={[x + w - tickLen, gy, x + w + 1, gy]}
-        stroke="#5A6F82"
-        strokeWidth={i % 2 === 0 ? 1 : 0.6}
+        points={[x + w - tickLen - 2, gy, x + w - 1.5, gy]}
+        stroke={PALETTE.engrave}
+        strokeWidth={i % 2 === 0 ? 1.1 : 0.7}
+        listening={false}
       />
     );
     if (i % 2 === 0) {
@@ -89,43 +93,34 @@ export default function Erlenmeyer({
           x={x + w + 4}
           y={gy - 4}
           text={`${ml}`}
-          fontSize={9}
-          fill="#475569"
-          fontFamily="IBM Plex Mono"
+          fontSize={8.5}
+          fill={PALETTE.engraveText}
+          fontFamily={MONO}
+          fontStyle="500"
+          listening={false}
         />
       );
     }
   }
 
+  // Inner wall (≈2 px inside the outline): gives the glass a visible thickness.
+  const wall = 2.2;
+  const innerOutline = [];
+  for (let i = 0; i < glassOutline.length; i += 2) {
+    const px = glassOutline[i];
+    const py = glassOutline[i + 1];
+    const dx = px < x ? wall : px > x ? -wall : 0;
+    const dy = py >= bottomY - 4 ? -wall : 0;
+    innerOutline.push(px + dx, py + dy);
+  }
+
   return (
     <Group>
-      {/* Base shadow ellipse */}
-      <Ellipse
-        x={x}
-        y={bottomY + 3}
-        radiusX={halfBody - 2}
-        radiusY={3}
-        fill="black"
-        opacity={0.12}
-      />
+      {/* Contact shadow (ambient occlusion on the bench) */}
+      <Ellipse x={x} y={bottomY + 1} {...contactShadow(halfBody + 6)} />
 
-      {/* Glass body fill (very pale tint behind liquid) */}
-      <Line
-        points={glassOutline}
-        closed
-        fill="#EAF4FB"
-        opacity={0.55}
-      />
-
-      {/* Outer outline */}
-      <Line
-        points={glassOutline}
-        stroke="#7C8B9E"
-        strokeWidth={2}
-        closed
-        lineJoin="round"
-        lineCap="round"
-      />
+      {/* Glass body: tinted thick walls, clear centre */}
+      <Line points={glassOutline} closed {...glassBodyFill(x - halfBody, x + halfBody)} />
 
       {/* Liquid fill */}
       <LiquidFill
@@ -141,66 +136,84 @@ export default function Erlenmeyer({
         stirSpeed={stirSpeed}
       />
 
-      {/* Graduations (right side, inside the glass) */}
+      {/* Thick moulded base: darker refraction band */}
+      <Line
+        points={[
+          x - halfBody + 3, bottomY - 4,
+          x + halfBody - 3, bottomY - 4,
+          x + halfBody - 6, bottomY - 0.5,
+          x - halfBody + 6, bottomY - 0.5,
+        ]}
+        closed
+        fill="rgba(90, 120, 140, 0.28)"
+        listening={false}
+      />
+
+      {/* White enamel graduation scale (right side) */}
       {showGraduations && gradMarks}
 
-      {/* Left curved highlight (main reflection) */}
+      {/* Inner wall line + outer outline */}
+      <Line points={innerOutline} closed {...glassInnerStroke} opacity={0.7} listening={false} />
+      <Line points={glassOutline} closed {...glassStroke} listening={false} />
+
+      {/* Main specular streak (left), following the conical wall */}
       <Line
         points={[
-          x - halfNeck + 4, y + 6,
-          x - halfNeck + 3, neckBaseY,
-          x - halfBody + 14, bottomY - 18,
-          x - halfBody + 22, bottomY - 8,
+          x - halfNeck + 3.5, y + 7,
+          x - halfNeck + 3.2, neckBaseY - 4,
+          x - halfBody + 15, bottomY - 20,
         ]}
         stroke="white"
-        strokeWidth={3}
-        opacity={0.45}
+        strokeWidth={3.2}
+        opacity={0.6}
         lineCap="round"
         lineJoin="round"
-        tension={0.4}
+        tension={0.35}
+        listening={false}
       />
-
-      {/* Secondary thin highlight */}
       <Line
         points={[
-          x - halfBody + 6, bottomY - 40,
-          x - halfBody + 9, bottomY - 14,
+          x - halfNeck + 7, neckBaseY + 8,
+          x - halfBody + 26, bottomY - 26,
         ]}
         stroke="white"
-        strokeWidth={1.2}
+        strokeWidth={1}
         opacity={0.35}
         lineCap="round"
+        listening={false}
       />
-
-      {/* Right edge subtle highlight */}
+      {/* Right-hand rim light */}
       <Line
         points={[
-          x + halfNeck - 3, neckBaseY + 4,
-          x + halfBody - 6, bottomY - 12,
+          x + halfNeck - 2.5, y + 8,
+          x + halfNeck - 2.5, neckBaseY - 6,
+          x + halfBody - 5, bottomY - 10,
         ]}
         stroke="white"
-        strokeWidth={1}
-        opacity={0.18}
+        strokeWidth={1.4}
+        opacity={0.3}
         lineCap="round"
+        lineJoin="round"
+        tension={0.3}
+        listening={false}
       />
 
-      {/* Mouth rim (thicker, with cap line) */}
+      {/* Beaded lip (rolled rim) */}
       <Rect
-        x={x - halfNeck - 4}
-        y={y - 1}
-        width={neckWidth + 8}
-        height={4}
-        fill="#B8C2D1"
-        stroke="#7C8B9E"
-        strokeWidth={1}
-        cornerRadius={2}
-      />
-      <Line
-        points={[x - halfNeck - 2, y + 1, x + halfNeck + 2, y + 1]}
-        stroke="white"
-        strokeWidth={1}
-        opacity={0.5}
-        lineCap="round"
+        x={x - halfNeck - 3.5}
+        y={y - 2}
+        width={neckWidth + 7}
+        height={5}
+        cornerRadius={2.5}
+        {...hGradient(x - halfNeck - 3.5, x + halfNeck + 3.5, [
+          0, 'rgba(120,150,168,0.9)',
+          0.25, 'rgba(236,244,248,0.95)',
+          0.55, 'rgba(200,216,226,0.9)',
+          1, 'rgba(110,140,158,0.9)',
+        ])}
+        stroke={PALETTE.glassEdge}
+        strokeWidth={0.8}
+        listening={false}
       />
     </Group>
   );

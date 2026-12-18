@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #1e3c72 100%);
+  background: linear-gradient(135deg, #1e2328 0%, #2a3036 50%, #1e2328 100%);
   position: relative;
   overflow: hidden;
 }
@@ -20,7 +20,7 @@
   height: 200%;
   background: radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px);
   background-size: 50px 50px;
-  animation: backgroundMove 20s linear infinite;
+  animation: none;
   pointer-events: none;
 }
 
@@ -35,7 +35,7 @@
 
 .login-card {
   background: rgba(255, 255, 255, 0.98);
-  border-radius: 24px;
+  border-radius: 8px;
   box-shadow: 0 25px 80px rgba(0, 0, 0, 0.3);
   padding: 3rem;
   width: 100%;
@@ -55,12 +55,12 @@
   width: 80px;
   height: 80px;
   margin: 0 auto 1.5rem;
-  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-  border-radius: 20px;
+  background: linear-gradient(135deg, #1e2328 0%, #2a3036 100%);
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 30px rgba(30, 60, 114, 0.3);
+  box-shadow: 0 10px 30px rgba(20, 26, 32, 0.3);
 }
 
 .login-icon svg {
@@ -72,14 +72,14 @@
 .login-title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1e3c72;
+  color: #1e2328;
   margin-bottom: 0.5rem;
   letter-spacing: -0.5px;
 }
 
 .login-subtitle {
   font-size: 1rem;
-  color: #6b7280;
+  color: #5b6672;
   font-weight: 500;
 }
 
@@ -92,14 +92,14 @@
 
 /* Error banner */
 .error-banner {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  border-radius: 12px;
+  background: #f8eeed;
+  border: 1px solid #e5c4c0;
+  border-radius: 6px;
   padding: 0.875rem 1rem;
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  color: #dc2626;
+  color: #b3261e;
   font-size: 0.875rem;
   font-weight: 500;
 }
@@ -120,7 +120,7 @@
 .input-group label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
+  color: #353e48;
 }
 
 .input-wrapper {
@@ -134,7 +134,7 @@
   left: 1rem;
   width: 20px;
   height: 20px;
-  color: #9ca3af;
+  color: #8b96a1;
   pointer-events: none;
   transition: color 0.3s ease;
 }
@@ -142,42 +142,42 @@
 .input-wrapper input {
   width: 100%;
   padding: 0.875rem 1rem 0.875rem 3rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 12px;
+  border: 1px solid #d3d9df;
+  border-radius: 6px;
   font-size: 1rem;
-  color: #1f2937;
+  color: #1f262e;
   background: white;
   transition: all 0.3s ease;
 }
 
 .input-wrapper input:focus {
   outline: none;
-  border-color: #2a5298;
-  box-shadow: 0 0 0 4px rgba(42, 82, 152, 0.1);
+  border-color: #2a3036;
+  box-shadow: 0 0 0 4px rgba(31, 95, 173, 0.1);
 }
 
 .input-wrapper input:focus + .input-icon,
 .input-wrapper input:focus ~ .input-icon {
-  color: #2a5298;
+  color: #2a3036;
 }
 
 .input-wrapper input.error {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-color: #b3261e;
+  background: #f8eeed;
 }
 
 .input-wrapper input.error:focus {
-  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.1);
+  box-shadow: 0 0 0 4px rgba(179, 38, 30, 0.1);
 }
 
 .input-wrapper input:disabled {
-  background: #f3f4f6;
+  background: #edf0f3;
   cursor: not-allowed;
 }
 
 .error-message {
   font-size: 0.8rem;
-  color: #dc2626;
+  color: #b3261e;
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -189,7 +189,7 @@
   padding: 1rem 1.5rem;
   font-size: 1rem;
   font-weight: 600;
-  border-radius: 12px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,7 +206,7 @@
 .spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-top-color: white;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -223,18 +223,18 @@
   margin-top: 2rem;
   text-align: center;
   padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid #d3d9df;
 }
 
 .login-footer p {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: #5b6672;
   font-weight: 500;
 }
 
 .login-footer-sub {
   font-size: 0.75rem !important;
-  color: #9ca3af !important;
+  color: #8b96a1 !important;
   margin-top: 0.25rem;
 }
 
@@ -248,7 +248,7 @@
   
   .login-card {
     padding: 2rem 1.5rem;
-    border-radius: 20px;
+    border-radius: 8px;
   }
   
   .login-icon {
@@ -265,3 +265,51 @@
     font-size: 1.75rem;
   }
 }
+
+/* ── Technical instrument theme ───────────────────────────────────────── */
+.login-container {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 70%),
+    linear-gradient(180deg, #23292F 0%, #1A1F24 100%);
+}
+.login-container::before {
+  top: 0; left: 0; width: 100%; height: 100%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.login-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px -12px rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+}
+.login-icon {
+  background: linear-gradient(180deg, #2E353C 0%, #1E2328 100%);
+  border: 1px solid #12161A;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 6px 14px -6px rgba(0, 0, 0, 0.5);
+}
+.login-icon svg { color: #DCE3EA; }
+.login-title { color: var(--color-text); letter-spacing: -0.01em; }
+.login-subtitle { color: var(--color-text-secondary); }
+.input-wrapper input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(31, 95, 173, 0.14);
+}
+.input-wrapper input:focus ~ .input-icon,
+.input-wrapper input:focus + .input-icon { color: var(--color-primary); }
+.login-container .btn-primary,
+.change-password-container .btn-primary {
+  background: linear-gradient(180deg, #2767B5 0%, var(--color-primary) 100%);
+  color: #fff;
+  border: 1px solid var(--color-primary-dark);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(20, 26, 32, 0.18);
+}
+.login-container .btn-primary:hover:not(:disabled),
+.change-password-container .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2B6DBE 0%, #1B579F 100%);
+}
+.login-container .btn-primary:disabled,
+.change-password-container .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }

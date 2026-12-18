@@ -1,6 +1,7 @@
 import { Group, Circle, Line } from 'react-konva';
 import { useMemo, useEffect, useRef } from 'react';
 import Konva from 'konva';
+import { shade } from './labTheme';
 
 /**
  * Renders precipitate as an irregular mound settled at the very bottom of a flask.
@@ -64,15 +65,28 @@ export default function PrecipitateEffect({
       domePoints.push(moundCX + moundW / 2, moundBY);
       domePoints.push(moundCX - moundW / 2, moundBY);
 
+      const baseColor = layer.color || '#FFFFFF';
       result.push({
         key: `mound-${layerIdx}`,
         type: 'mound',
         points: domePoints,
-        fill: layer.color || '#FFFFFF',
+        fill: baseColor,
+        // Top-lit settled solid: bright crest, darker compacted base
+        grad: {
+          fillLinearGradientStartPoint: { x: moundCX, y: moundBY - moundH * 1.25 },
+          fillLinearGradientEndPoint: { x: moundCX, y: moundBY },
+          fillLinearGradientColorStops: [
+            0, shade(baseColor, 0.45),
+            0.45, baseColor,
+            1, shade(baseColor, -0.28),
+          ],
+        },
+        stroke: shade(baseColor, -0.35, 0.45),
         opacity: layer.opacity || 0.6,
       });
 
-      const texCount = Math.round(density * (isGranular ? 18 : 10));
+      // Granular (curdy) texture: many fine grains, a few coarser flocs
+      const texCount = Math.round(density * (isGranular ? 30 : 20));
       for (let i = 0; i < texCount; i++) {
         const t = 0.05 + rng() * 0.9;
         const px = moundCX - moundW * 0.55 + t * moundW * 1.1;
@@ -81,7 +95,10 @@ export default function PrecipitateEffect({
         const py = scatter < 0.7
           ? surfaceY + rng() * moundH * 0.3
           : surfaceY - rng() * moundH * 0.6;
-        const r = isGranular ? 1.8 + rng() * 2.2 : 1.2 + rng() * 1.4;
+        const coarse = rng() < 0.22;
+        const r = isGranular
+          ? (coarse ? 2.2 + rng() * 1.6 : 0.9 + rng() * 1.2)
+          : (coarse ? 1.5 + rng() * 1.0 : 0.7 + rng() * 0.8);
         const opMult = 0.6 + rng() * 0.4;
 
         const restX = px;
@@ -102,7 +119,19 @@ export default function PrecipitateEffect({
           orbitRadius,
           orbitPhase,
           radius: r,
-          fill: layer.color || '#FFFFFF',
+          fill: baseColor,
+          // Small glossy highlight → each floc reads as a 3-D grain
+          grad: {
+            fillRadialGradientStartPoint: { x: -r * 0.35, y: -r * 0.4 },
+            fillRadialGradientStartRadius: 0,
+            fillRadialGradientEndPoint: { x: 0, y: 0 },
+            fillRadialGradientEndRadius: r,
+            fillRadialGradientColorStops: [
+              0, shade(baseColor, 0.6),
+              0.55, baseColor,
+              1, shade(baseColor, -0.3),
+            ],
+          },
           opacity: (layer.opacity || 0.6) * opMult,
           baseOpacity: (layer.opacity || 0.6) * opMult,
         });
@@ -208,7 +237,10 @@ export default function PrecipitateEffect({
             id={s.key}
             points={s.points}
             closed
-            fill={s.fill}
+            tension={0.15}
+            {...s.grad}
+            stroke={s.stroke}
+            strokeWidth={0.6}
             opacity={s.opacity}
           />
         ) : (
@@ -218,7 +250,7 @@ export default function PrecipitateEffect({
             x={s.x}
             y={s.y}
             radius={s.radius}
-            fill={s.fill}
+            {...s.grad}
             opacity={s.opacity}
           />
         )

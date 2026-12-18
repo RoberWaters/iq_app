@@ -93,6 +93,18 @@ export function calculatePractice6(vEdta, mMuestra) {
 }
 
 /**
+ * Practice 7: H₂O₂ in commercial hydrogen peroxide by permanganimetry
+ * Formula: %H₂O₂ (p/v) = (V_KMnO4 × N_KMnO4 × PEq_H2O2) / (V_muestra × 1000) × 100
+ * @param {number} vKMnO4 - KMnO₄ volume in mL (from burette)
+ * @param {number} vMuestra - Aliquot volume in mL (2 mL pipette)
+ */
+export function calculatePractice7(vKMnO4, vMuestra) {
+  const N_KMnO4 = 0.10;   // eq/L
+  const PEq_H2O2 = 17.01; // g/eq (34.01 / 2)
+  return (vKMnO4 * N_KMnO4 * PEq_H2O2) / (vMuestra * 1000) * 100;
+}
+
+/**
  * Calculate percent error between student result and correct result
  */
 export function calculatePercentError(studentResult, correctResult) {

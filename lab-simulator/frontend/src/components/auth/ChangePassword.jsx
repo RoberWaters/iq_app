@@ -127,7 +127,7 @@ const ChangePassword = () => {
 
   const passwordStrength = getPasswordStrength(formData.newPassword);
   const strengthLabels = ['Muy débil', 'Débil', 'Regular', 'Buena', 'Fuerte', 'Muy fuerte'];
-  const strengthColors = ['#dc2626', '#ea580c', '#ca8a04', '#65a30d', '#16a34a', '#15803d'];
+  const strengthColors = ['#b3261e', '#a4521e', '#8e6a14', '#5a7d2a', '#2e7d4f', '#276b43'];
 
   return (
     <div className="change-password-container">
@@ -254,7 +254,7 @@ const ChangePassword = () => {
                       key={level}
                       className={`strength-segment ${passwordStrength >= level ? 'active' : ''}`}
                       style={{
-                        backgroundColor: passwordStrength >= level ? strengthColors[passwordStrength] : '#e5e7eb'
+                        backgroundColor: passwordStrength >= level ? strengthColors[passwordStrength] : '#d3d9df'
                       }}
                     />
                   ))}

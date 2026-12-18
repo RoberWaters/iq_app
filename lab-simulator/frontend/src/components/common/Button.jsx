@@ -1,26 +1,36 @@
 import { motion } from 'framer-motion';
 
+const BEVEL = 'inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(20,26,32,0.18)';
+
 const variants = {
   primary: {
-    background: 'var(--color-primary)',
+    background: 'linear-gradient(180deg, #2767B5 0%, var(--color-primary) 100%)',
     color: '#fff',
+    border: '1px solid var(--color-primary-dark)',
+    boxShadow: BEVEL,
   },
   success: {
-    background: 'var(--color-success)',
+    background: 'linear-gradient(180deg, #34875A 0%, var(--color-success) 100%)',
     color: '#fff',
+    border: '1px solid #22573A',
+    boxShadow: BEVEL,
   },
   danger: {
-    background: 'var(--color-error)',
+    background: 'linear-gradient(180deg, #BE3229 0%, var(--color-error) 100%)',
     color: '#fff',
+    border: '1px solid #84231C',
+    boxShadow: BEVEL,
   },
   outline: {
-    background: 'transparent',
+    background: 'var(--color-surface)',
     color: 'var(--color-primary)',
-    border: '2px solid var(--color-primary)',
+    border: '1px solid var(--color-primary-light)',
+    boxShadow: '0 1px 1px rgba(20,26,32,0.05)',
   },
   ghost: {
     background: 'transparent',
     color: 'var(--color-text-secondary)',
+    border: '1px solid transparent',
   },
 };
 
@@ -33,10 +43,11 @@ export default function Button({
     justifyContent: 'center',
     gap: '8px',
     fontWeight: 500,
+    letterSpacing: '0.01em',
     borderRadius: 'var(--radius-md)',
     border: 'none',
     cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.5 : 1,
+    opacity: disabled ? 0.45 : 1,
     transition: 'all 0.2s',
     padding: size === 'sm' ? '6px 12px' : size === 'lg' ? '14px 28px' : '10px 20px',
     fontSize: size === 'sm' ? '0.85rem' : size === 'lg' ? '1.05rem' : '0.95rem',
@@ -46,8 +57,8 @@ export default function Button({
 
   return (
     <motion.button
-      whileHover={disabled ? {} : { scale: 1.02 }}
-      whileTap={disabled ? {} : { scale: 0.98 }}
+      whileHover={disabled ? {} : { filter: 'brightness(1.06)' }}
+      whileTap={disabled ? {} : { scale: 0.99 }}
       onClick={disabled ? undefined : onClick}
       style={baseStyle}
       disabled={disabled}

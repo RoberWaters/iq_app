@@ -126,6 +126,29 @@ export default function StirringEffect({
         swirl.points(pts);
       }
 
+      // Vortex: a funnel dipping from the surface towards the spinning bar.
+      // Depth grows with speed; the funnel precesses slightly with the swirl.
+      const vortex = group.findOne('#vortex');
+      const vortexHi = group.findOne('#vortex-hi');
+      if (vortex && vortexHi) {
+        const room = Math.max(0, flaskBottomY - liquidSurfaceY - 14);
+        const depth = Math.min(room, (4 + speed * 4.2) * intensity);
+        const hw = Math.max(6, getHalfWidthAtY(liquidSurfaceY) * 0.55);
+        const tipX = x + Math.sin(angle * 0.9) * 1.2;
+        const vpts = [];
+        const n = 14;
+        for (let j = 0; j <= n; j++) {
+          const t = j / n;               // 0..1 across the funnel
+          const u = Math.abs(t - 0.5) * 2; // 0 at centre, 1 at the rim
+          vpts.push(
+            x - hw + t * 2 * hw + (tipX - x) * (1 - u),
+            liquidSurfaceY + depth * Math.pow(1 - u, 2.2),
+          );
+        }
+        vortex.points(vpts);
+        vortexHi.points(vpts);
+      }
+
       for (let i = 0; i < particleCount; i++) {
         const circle = group.findOne(`#particle-${i}`);
         if (!circle) continue;
@@ -147,17 +170,41 @@ export default function StirringEffect({
   }, [isStirring, speed, x, liquidSurfaceY, flaskBottomY]);
 
   const highlightColor = lightenColor(liquidColor, 0.35);
+  const vortexEdge = darkenColor(liquidColor, 0.4);
 
   return (
     <Group ref={groupRef} opacity={0} listening={false}>
+      {/* Vortex funnel (shape updated imperatively in the animation loop) */}
+      <Line
+        id="vortex"
+        points={[x - 6, liquidSurfaceY, x + 6, liquidSurfaceY]}
+        stroke={vortexEdge}
+        strokeWidth={1.3}
+        opacity={0.55}
+        tension={0.3}
+        lineCap="round"
+        lineJoin="round"
+      />
+      <Line
+        id="vortex-hi"
+        points={[x - 6, liquidSurfaceY, x + 6, liquidSurfaceY]}
+        x={1.2}
+        y={1.4}
+        stroke="white"
+        strokeWidth={0.8}
+        opacity={0.5}
+        tension={0.3}
+        lineCap="round"
+        lineJoin="round"
+      />
       {swirlLines.map((sl, i) => (
         <Line
           key={`swirl-${i}`}
           id={`swirl-${i}`}
           points={[x - sl.halfW, sl.y, x + sl.halfW, sl.y]}
           stroke={highlightColor}
-          strokeWidth={1}
-          opacity={0.3}
+          strokeWidth={0.8}
+          opacity={0.22}
           lineCap="round"
           lineJoin="round"
         />
@@ -192,4 +239,11 @@ function lightenColor(hex, amount) {
   const lg = Math.max(0, Math.min(255, Math.round(g + (255 - g) * amount)));
   const lb = Math.max(0, Math.min(255, Math.round(b + (255 - b) * amount)));
   return '#' + [lr, lg, lb].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function darkenColor(hex, amount) {
+  if (typeof hex !== 'string' || !hex.startsWith('#') || hex.length < 7) return '#5A6A78';
+  const [r, g, b] = parseHex(hex);
+  const k = 1 - amount;
+  return '#' + [r, g, b].map(v => Math.round(v * k).toString(16).padStart(2, '0')).join('');
 }

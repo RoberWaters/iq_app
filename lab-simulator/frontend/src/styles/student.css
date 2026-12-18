@@ -98,7 +98,7 @@
 
 .sdb-card:hover {
   box-shadow: var(--shadow-md);
-  border-color: var(--color-primary-light, #93c5fd);
+  border-color: var(--color-primary-light, #a9bcd2);
 }
 
 .sdb-card--muted {
@@ -204,13 +204,13 @@
 
 /* Warning button variant */
 .btn--warning {
-  background: var(--color-warning, #F59E0B);
+  background: var(--color-warning, #9C6B15);
   color: #fff;
   border: none;
 }
 
 .btn--warning:hover {
-  background: #d97706;
+  background: #87590f;
 }
 
 /* Empty state */
@@ -247,3 +247,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Technical instrument theme ───────────────────────────────────────── */
+.sdb-header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.sdb-header__title { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.01em; }
+.sdb-summary__num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sdb-summary__label { font-size: 0.72rem; letter-spacing: 0.08em; }
+.sdb-card__id {
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2E353C 0%, #1E2328 100%);
+  border: 1px solid #12161A;
+  color: #E6EBF0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.sdb-card__scores { background: var(--color-surface-2); border-radius: 4px; }
+.sdb-score-item__label { font-size: 0.66rem; letter-spacing: 0.06em; }
+.sdb-score-item__value { font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sdb-card__footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn--warning {
+  background: linear-gradient(180deg, #353C43 0%, #262C32 100%);
+  border: 1px solid #14181C;
+  color: #F2F5F8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.btn--warning:hover { background: linear-gradient(180deg, #3E464E 0%, #2C3238 100%); }

@@ -22,8 +22,8 @@ export default function StirrerControls() {
           display: 'inline-block',
           width: 8, height: 8,
           borderRadius: '50%',
-          background: stirrerOn ? '#22C55E' : '#9CA3AF',
-          boxShadow: stirrerOn ? '0 0 6px #22C55E' : 'none',
+          background: stirrerOn ? '#3D8F5E' : '#8B96A1',
+          boxShadow: stirrerOn ? '0 0 6px #3D8F5E' : 'none',
         }} />
       </h3>
 
@@ -36,7 +36,7 @@ export default function StirrerControls() {
             width: 44, height: 24,
             borderRadius: 12,
             border: 'none',
-            background: stirrerOn ? '#22C55E' : '#D1D5DB',
+            background: stirrerOn ? '#3D8F5E' : '#BCC5CE',
             cursor: canToggle ? 'pointer' : 'not-allowed',
             position: 'relative',
             transition: 'background 0.2s',
@@ -80,7 +80,7 @@ export default function StirrerControls() {
             opacity: stirrerOn ? 1 : 0.4,
           }}
         />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#94A3B8' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#8B96A1' }}>
           <span>Lenta</span>
           <span>Rápida</span>
         </div>
@@ -91,9 +91,9 @@ export default function StirrerControls() {
         fontSize: '0.8rem',
         padding: '8px 10px',
         borderRadius: 'var(--radius-md)',
-        background: stirrerOn ? '#F0FDF4' : !stirBarInFlask ? '#FEF3C7' : '#F8FAFC',
-        color: stirrerOn ? '#166534' : !stirBarInFlask ? '#92400E' : '#64748B',
-        border: `1px solid ${stirrerOn ? '#BBF7D0' : !stirBarInFlask ? '#FDE68A' : '#E2E8F0'}`,
+        background: stirrerOn ? '#EEF5F0' : !stirBarInFlask ? '#F6EFDF' : '#F6F7F9',
+        color: stirrerOn ? '#22573a' : !stirBarInFlask ? '#6E4A12' : '#5B6672',
+        border: `1px solid ${stirrerOn ? '#C3DCCB' : !stirBarInFlask ? '#E5D3A6' : '#D3D9DF'}`,
       }}>
         {!stirBarInFlask
           ? 'Arrastre el magneto al matraz'

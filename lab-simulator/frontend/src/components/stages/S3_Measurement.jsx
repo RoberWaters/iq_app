@@ -5,6 +5,7 @@ import * as api from '../../api/client';
 import MeasurementBench from '../canvas/MeasurementBench';
 import PipetteBench from '../canvas/PipetteBench';
 import BottleBench from '../canvas/BottleBench';
+import useElementWidth from '../../hooks/useElementWidth';
 import AnalyticalBalance from '../canvas/AnalyticalBalance';
 import Button from '../common/Button';
 import { INSTRUMENTS } from '../../data/catalog';
@@ -71,6 +72,7 @@ export default function S3_Measurement() {
   const VESSEL_MASS = 0.5231; // g — papel de pesada
   const [vesselOn, setVesselOn] = useState(false);
   const [tareOffset, setTareOffset] = useState(0);
+  const [canvasRef, canvasWidth] = useElementWidth(460, 400);
   const grossMass = (vesselOn ? VESSEL_MASS : 0) + (selectedSample ? mass : 0);
   const displayedMass = grossMass - tareOffset;
   const isTared = tareOffset !== 0;
@@ -195,13 +197,13 @@ export default function S3_Measurement() {
 
         <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           {/* Left: controls */}
-          <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ flex: '0 1 340px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Mass readout */}
             <div style={{
               padding: '24px',
-              background: '#F0F7FF',
+              background: '#EEF2F7',
               borderRadius: 'var(--radius-lg)',
-              border: '1px solid #BFDBFE',
+              border: '1px solid #C3D1E0',
               textAlign: 'center',
             }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
@@ -211,7 +213,7 @@ export default function S3_Measurement() {
                 fontFamily: 'var(--font-mono)',
                 fontSize: '2.4rem',
                 fontWeight: 700,
-                color: selectedSample ? 'var(--color-primary)' : '#94A3B8',
+                color: selectedSample ? 'var(--color-primary)' : '#8B96A1',
               }}>
                 {selectedSample ? `${displayedMass.toFixed(4)} g` : '—.—— g'}
               </div>
@@ -233,11 +235,11 @@ export default function S3_Measurement() {
               return hint ? (
                 <div style={{
                   padding: '10px 14px',
-                  background: '#FEF3C7',
+                  background: '#F6EFDF',
                   borderRadius: 'var(--radius-md)',
                   fontSize: '0.85rem',
-                  color: '#92400E',
-                  border: '1px solid #FDE68A',
+                  color: '#6E4A12',
+                  border: '1px solid #E5D3A6',
                   textAlign: 'center',
                 }}>
                   {hint}
@@ -285,7 +287,7 @@ export default function S3_Measurement() {
               <>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
                   color: 'var(--color-success)',
                   fontWeight: 500,
@@ -309,11 +311,12 @@ export default function S3_Measurement() {
             )}
           </div>
 
-          {/* Right: realistic analytical balance canvas */}
-          <div style={{ flex: '0 0 auto' }}>
+          {/* Right: realistic analytical balance canvas (zoomed to the card) */}
+          <div style={{ flex: '1 1 460px', minWidth: 0, display: 'flex', justifyContent: 'center' }} ref={canvasRef}>
             <AnalyticalBalance
               width={420}
               height={340}
+              scale={Math.max(1, Math.min(1.7, canvasWidth / 420))}
               samples={(measurement.sampleOptions || []).map(sId => ({
                 id: sId,
                 label: SAMPLE_LABELS[sId] || sId,
@@ -352,21 +355,24 @@ export default function S3_Measurement() {
           flexWrap: 'wrap',
         }}>
           {/* Canvas: pipette + sample beaker + flask */}
-          <div style={{ flex: '0 0 auto' }}>
+          <div style={{ flex: '1 1 460px', minWidth: 0, display: 'flex', justifyContent: 'center' }} ref={canvasRef}>
             <PipetteBench
               width={420}
               height={400}
+              scale={Math.max(1, Math.min(1.6, canvasWidth / 420))}
               onTransferComplete={handleTransferComplete}
               pipetteVolume={fixedVolume}
               flaskLabel={INSTRUMENTS[practiceConfig?.titration?.sampleContainer]?.name || "Matraz 50 mL"}
               flaskCapacity={getFlaskCapacity(practiceConfig, 50)}
               sampleColor={practiceConfig?.initialFlaskState?.containerColor || '#DCE8F5'}
+              sourceTag={measurement?.sourceTag}
+              sourceCaption={measurement?.sourceCaption}
             />
           </div>
 
           {/* Right panel: info */}
           <div style={{
-            flex: '1 1 200px',
+            flex: '0 1 340px',
             display: 'flex',
             flexDirection: 'column',
             gap: '14px',
@@ -378,9 +384,9 @@ export default function S3_Measurement() {
               alignItems: 'center',
               justifyContent: 'center',
               padding: '28px 20px',
-              background: '#F0F7FF',
+              background: '#EEF2F7',
               borderRadius: 'var(--radius-lg, 12px)',
-              border: '1px solid #BFDBFE',
+              border: '1px solid #C3D1E0',
               textAlign: 'center',
             }}>
               <div>
@@ -405,11 +411,11 @@ export default function S3_Measurement() {
             {/* Info box */}
             <div style={{
               padding: '12px 16px',
-              background: '#EFF6FF',
+              background: '#EEF2F7',
               borderRadius: 'var(--radius-md)',
               fontSize: '0.85rem',
-              color: '#1D4ED8',
-              border: '1px solid #BFDBFE',
+              color: '#174A87',
+              border: '1px solid #C3D1E0',
             }}>
               La pipeta volumétrica {chosenPipetteId ? `de ${fixedVolume} ${measurement.unit} ` : ''}entrega
               exactamente {fixedVolume} {measurement.unit} de muestra con precisión analítica.
@@ -420,7 +426,7 @@ export default function S3_Measurement() {
               <>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
                   color: 'var(--color-success)',
                   fontWeight: 500,
@@ -451,9 +457,9 @@ export default function S3_Measurement() {
 
         <div className="measurement-interactive-layout">
           {/* Left: Canvas */}
-          <div className="measurement-canvas-wrapper">
+          <div className="measurement-canvas-wrapper" ref={canvasRef}>
             <BottleBench
-              width={460}
+              width={canvasWidth}
               height={420}
               currentVolume={volume}
               maxVolume={maxVal}
@@ -537,11 +543,11 @@ export default function S3_Measurement() {
             {/* Recommendation hint */}
             <div style={{
               padding: '10px 14px',
-              background: '#EFF6FF',
+              background: '#EEF2F7',
               borderRadius: 'var(--radius-md)',
               fontSize: '0.85rem',
-              color: '#1D4ED8',
-              border: '1px solid #BFDBFE',
+              color: '#174A87',
+              border: '1px solid #C3D1E0',
             }}>
               Se recomiendan {measurement.defaultValue || 10} mL
             </div>
@@ -550,11 +556,11 @@ export default function S3_Measurement() {
             {volume > 0 && volume !== (measurement.defaultValue || 10) && !confirmed && (
               <div style={{
                 padding: '8px 12px',
-                background: '#FEF3C7',
+                background: '#F6EFDF',
                 borderRadius: 'var(--radius-md)',
                 fontSize: '0.8rem',
-                color: '#92400E',
-                border: '1px solid #FDE68A',
+                color: '#6E4A12',
+                border: '1px solid #E5D3A6',
               }}>
                 Valor no estándar — el resultado final cambiará
               </div>
@@ -565,7 +571,7 @@ export default function S3_Measurement() {
               <>
                 <div style={{
                   padding: '10px 14px',
-                  background: '#F0FDF4',
+                  background: '#EEF5F0',
                   borderRadius: 'var(--radius-md)',
                   color: 'var(--color-success)',
                   fontWeight: 500,
@@ -603,9 +609,9 @@ export default function S3_Measurement() {
 
       <div className="measurement-interactive-layout">
         {/* Left: Canvas */}
-        <div className="measurement-canvas-wrapper">
+        <div className="measurement-canvas-wrapper" ref={canvasRef}>
           <MeasurementBench
-            width={400}
+            width={canvasWidth}
             height={450}
             currentVolume={volume}
             maxVolume={maxVal}
@@ -666,11 +672,11 @@ export default function S3_Measurement() {
           {volume > 0 && volume !== (measurement.defaultValue || 100) && !confirmed && (
             <div style={{
               padding: '8px 12px',
-              background: '#FEF3C7',
+              background: '#F6EFDF',
               borderRadius: 'var(--radius-md)',
               fontSize: '0.8rem',
-              color: '#92400E',
-              border: '1px solid #FDE68A',
+              color: '#6E4A12',
+              border: '1px solid #E5D3A6',
             }}>
               Valor no estándar — el volumen esperado de titulante cambiará proporcionalmente
             </div>
@@ -681,7 +687,7 @@ export default function S3_Measurement() {
             <>
               <div style={{
                 padding: '10px 14px',
-                background: '#F0FDF4',
+                background: '#EEF5F0',
                 borderRadius: 'var(--radius-md)',
                 color: 'var(--color-success)',
                 fontWeight: 500,

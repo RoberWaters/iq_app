@@ -59,7 +59,13 @@ def validate_student_calculation(practice_id, recorded_volume, measured_value, s
     tolerance = calc["tolerance"]
 
     # Calculate correct result based on student's actual recorded volume
-    if practice_id == 6:
+    if practice_id == 7:
+        # H₂O₂ by permanganimetry: %H₂O₂ (p/v) = (V × N × PEq) / (V_muestra × 1000) × 100
+        # recorded_volume = V_KMnO4 in mL; measured_value = aliquot volume in mL
+        N_KMnO4 = 0.10
+        PEq_H2O2 = 17.01  # g/eq (34.01 / 2)
+        correct = (recorded_volume * N_KMnO4 * PEq_H2O2) / (measured_value * 1000) * 100
+    elif practice_id == 6:
         # MgCl₂·6H₂O purity: %P = (V_EDTA × M_EDTA × PM × FD) / (m_muestra × 1000) × 100
         # recorded_volume = V_EDTA in mL; measured_value = sample mass in g
         M_EDTA = 0.10
@@ -138,7 +144,7 @@ def validate_student_calculation(practice_id, recorded_volume, measured_value, s
         feedback = (
             "Los valores ingresados no coinciden con los usados en la práctica: "
             + ", ".join(input_mismatch)
-            + ". Debes usar la lectura de bureta y la masa que registraste."
+            + ". Debes usar la lectura de bureta y la cantidad de muestra que registraste."
         )
     elif is_within:
         feedback = f"Correcto. Tu resultado ({_sig(student_result)}) está dentro del {tolerance}% de tolerancia. Error: {percent_error:.2f}%."

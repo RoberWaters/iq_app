@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { Group, Line } from 'react-konva';
 import Konva from 'konva';
+import { liquidBodyFill, liquidDepthFill, shade } from './labTheme';
 
 /**
  * Liquid fill polygon for the Erlenmeyer flask.
@@ -29,6 +30,8 @@ export default function LiquidFill({
 }) {
   const lineRef = useRef(null);
   const surfaceRef = useRef(null);
+  const depthRef = useRef(null);
+  const surfaceHiRef = useRef(null);
   const animRef = useRef(null);
   const angleRef = useRef(0);
   const intensityRef = useRef(0); // 0 = calm, 1 = full stirring
@@ -111,7 +114,9 @@ export default function LiquidFill({
         // Fully calm — snap to flat and stop the loop.
         const flat = build(null);
         if (n) n.points(flat);
+        if (depthRef.current) depthRef.current.points(flat);
         if (s) s.points(flat.slice(0, SURFACE_LEN));
+        if (surfaceHiRef.current) surfaceHiRef.current.points(flat.slice(0, SURFACE_LEN));
         anim.stop();
         animRef.current = null;
         return;
@@ -136,7 +141,9 @@ export default function LiquidFill({
 
       const pts = build(waveOffsets);
       if (n) n.points(pts);
+      if (depthRef.current) depthRef.current.points(pts);
       if (s) s.points(pts.slice(0, SURFACE_LEN));
+      if (surfaceHiRef.current) surfaceHiRef.current.points(pts.slice(0, SURFACE_LEN));
     }, layer);
 
     animRef.current = anim;
@@ -175,24 +182,52 @@ export default function LiquidFill({
 
   const staticSurface = useMemo(() => staticPoints.slice(0, SURFACE_LEN), [staticPoints]);
 
+  const visible = fillLevel > 0 ? 1 : 0;
+  const bodyFill = useMemo(
+    () => liquidBodyFill(color, x - halfBody, x + halfBody, 0.8),
+    [color, x, halfBody],
+  );
+  const depthFill = useMemo(
+    () => liquidDepthFill(y + liquidTop, bottomY, color),
+    [y, liquidTop, bottomY, color],
+  );
+
   return (
     <Group listening={false}>
       <Line
         ref={lineRef}
         points={staticPoints}
-        fill={color}
-        opacity={fillLevel > 0 ? 0.75 : 0}
+        {...bodyFill}
+        opacity={visible}
         closed
       />
-      {/* Meniscus / surface line: makes colorless liquids (saline, water, KOH)
-          readable against the glass, exactly as the surface is what you see on
-          a real flask. Follows the waves imperatively in the animation loop. */}
+      {/* Depth: darker towards the bottom of the column */}
+      <Line
+        ref={depthRef}
+        points={staticPoints}
+        {...depthFill}
+        opacity={visible}
+        closed
+      />
+      {/* Meniscus: the surface seen edge-on is a darker band (it is what makes
+          colourless liquids such as saline, water or KOH readable), with a
+          bright reflection just under it. Both follow the waves imperatively. */}
       <Line
         ref={surfaceRef}
         points={staticSurface}
-        stroke="#6F8DA3"
-        strokeWidth={1.2}
-        opacity={fillLevel > 0 ? 0.55 : 0}
+        stroke={shade(color, -0.42, 0.9)}
+        strokeWidth={1.6}
+        opacity={visible * 0.7}
+        lineCap="round"
+        lineJoin="round"
+      />
+      <Line
+        ref={surfaceHiRef}
+        points={staticSurface}
+        y={1.8}
+        stroke="white"
+        strokeWidth={1}
+        opacity={visible * 0.55}
         lineCap="round"
         lineJoin="round"
       />

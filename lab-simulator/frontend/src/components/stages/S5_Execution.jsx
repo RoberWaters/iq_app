@@ -5,6 +5,7 @@ import useTitrationStore from '../../store/useTitrationStore';
 import * as api from '../../api/client';
 import { calculateExpectedVolume } from '../../utils/chemistryCalculations';
 import LabBench from '../canvas/LabBench';
+import useElementWidth from '../../hooks/useElementWidth';
 import TitrationControls from '../ui/TitrationControls';
 import BuretteReadout from '../ui/BuretteReadout';
 import Button from '../common/Button';
@@ -20,6 +21,7 @@ export default function S5_Execution() {
   } = useSimulatorStore();
   const { initTitration, volumeAdded } = useTitrationStore();
   const [showConfirm, setShowConfirm] = useState(false);
+  const [canvasRef, canvasWidth] = useElementWidth(500, 420);
 
   const startTitration = useCallback(() => {
     if (!practiceConfig?.titration) return;
@@ -80,8 +82,8 @@ export default function S5_Execution() {
       </div>
 
       <div className="titration-layout">
-        <div className="titration-canvas-wrapper">
-          <LabBench width={500} height={650} />
+        <div className="titration-canvas-wrapper" ref={canvasRef}>
+          <LabBench width={canvasWidth} height={650} />
         </div>
 
         <div className="titration-controls-panel">
@@ -92,7 +94,7 @@ export default function S5_Execution() {
               onClick={startTitration}
               style={{
                 background: 'none',
-                border: '1px solid #CBD5E1',
+                border: '1px solid #BCC5CE',
                 borderRadius: 'var(--radius-md)',
                 padding: '4px 12px',
                 fontSize: '0.8rem',

@@ -50,7 +50,7 @@ function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName
   const navigate = useNavigate();
   const { setPractice, setSessionId, setCurrentStage, setMeasurement, setRecordedVolume, setMaterialsCorrect, setAssemblyCorrect } = useSimulatorStore();
 
-  const categoryColor = CATEGORY_COLORS[practice.category] || '#64748B';
+  const categoryColor = CATEGORY_COLORS[practice.category] || '#5B6672';
   const studentStatusCfg = STUDENT_STATUS[practice.student_status] ?? STUDENT_STATUS.pendiente;
   const practiceStatusCfg = PRACTICE_STATUS[practice.practice_status] ?? PRACTICE_STATUS.blocked;
   const isBlocked = practice.practice_status !== 'active';
@@ -161,7 +161,7 @@ function PracticeCard({ practice, studentId, sectionId, sectionCode, studentName
       transition={{ duration: 0.2 }}
     >
       <div className="sdb-card__header">
-        <div className="sdb-card__id" style={{ background: `${categoryColor}18`, color: categoryColor }}>
+        <div className="sdb-card__id" style={{ boxShadow: `inset 0 -2px 0 ${categoryColor}, inset 0 1px 0 rgba(255,255,255,0.10)` }}>
           {practice.practice_id}
         </div>
         <div className="sdb-card__meta">

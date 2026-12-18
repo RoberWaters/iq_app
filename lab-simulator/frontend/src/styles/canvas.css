@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #FAFBFC 0%, #F1F5F9 100%);
+  background: linear-gradient(180deg, #F6F7F9 0%, #EDF0F3 100%);
   border-radius: var(--radius-lg);
 }
 

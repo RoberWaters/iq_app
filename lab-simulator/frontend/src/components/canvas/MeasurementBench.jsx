@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { Stage, Layer, Rect, Line, Text, Circle } from 'react-konva';
+import { Stage, Layer, Rect, Line, Text, Circle, Ellipse } from 'react-konva';
 import GraduatedCylinder from './GraduatedCylinder';
+import LabEnvironment from './LabEnvironment';
+import { PALETTE, steelFillV, steelFillH, hGradient, vGradient } from './labTheme';
 
 export default function MeasurementBench({ width = 400, height = 450, currentVolume, maxVolume = 250, isFilling = false }) {
   // --- Animation loop (runs at ~60fps while filling) ---
@@ -108,39 +110,56 @@ export default function MeasurementBench({ width = 400, height = 450, currentVol
   return (
     <Stage width={width} height={height}>
       <Layer>
-        {/* Bench surface */}
-        <Rect x={0} y={height - 30} width={width} height={30} fill="#D1C7B7" />
-        <Rect x={0} y={height - 30} width={width} height={4} fill="#BEB4A4" />
+        {/* Lab wall + epoxy bench */}
+        <LabEnvironment width={width} height={height} benchY={height - 30} frontDepth={14} edgeH={10} />
 
-        {/* ======== FAUCET ======== */}
-        {/* Wall pipe (horizontal) */}
-        <Rect
-          x={0} y={faucetY}
-          width={faucetX - 8} height={10}
-          fill="#A0AEC0" stroke="#718096" strokeWidth={1}
+        {/* ======== FAUCET (chrome laboratory tap) ======== */}
+        {/* Wall escutcheon (round flange, seen edge-on) */}
+        <Ellipse
+          x={faucetX - 72} y={faucetY + 5} radiusX={4} radiusY={13}
+          {...hGradient(-4, 4, [0, '#7D868F', 0.45, '#EEF1F4', 1, '#8E979F'])}
+          stroke="rgba(70,80,90,0.5)" strokeWidth={0.5}
         />
-        {/* Pipe chrome highlight */}
+        {/* Shadow cast on the wall by the arm */}
         <Rect
-          x={10} y={faucetY + 1}
-          width={faucetX - 20} height={2}
-          fill="white" opacity={0.25}
+          x={faucetX - 70} y={faucetY + 12} width={64} height={6}
+          {...vGradient(0, 6, [0, 'rgba(40,50,60,0.16)', 1, 'rgba(40,50,60,0)'])}
+          listening={false}
+        />
+        {/* Horizontal arm */}
+        <Rect
+          x={faucetX - 70} y={faucetY}
+          width={62} height={10}
+          {...steelFillV(0, 10)}
+          stroke="rgba(70,80,90,0.55)" strokeWidth={0.6}
+        />
+        <Rect
+          x={faucetX - 66} y={faucetY + 2}
+          width={54} height={1.4}
+          fill="white" opacity={0.55}
         />
 
-        {/* Vertical section */}
+        {/* Valve body + vertical section */}
         <Rect
           x={faucetX - 8} y={faucetY}
           width={16} height={spoutY - faucetY + 8}
-          fill="#A0AEC0" stroke="#718096" strokeWidth={1}
-          cornerRadius={[0, 0, 3, 3]}
+          {...steelFillH(0, 16)}
+          stroke="rgba(70,80,90,0.55)" strokeWidth={0.6}
+          cornerRadius={[2, 2, 3, 3]}
         />
-        {/* Vertical chrome highlight */}
         <Rect
-          x={faucetX - 5} y={faucetY + 2}
-          width={2} height={spoutY - faucetY + 4}
-          fill="white" opacity={0.18}
+          x={faucetX - 5.5} y={faucetY + 2}
+          width={1.6} height={spoutY - faucetY + 3}
+          fill="white" opacity={0.5}
+        />
+        {/* Knurled ring */}
+        <Rect
+          x={faucetX - 9} y={spoutY - 6} width={18} height={5}
+          {...vGradient(0, 5, [0, '#D5DADF', 0.5, '#8E979F', 1, '#5E666F'])}
+          cornerRadius={1}
         />
 
-        {/* Nozzle tip (tapered trapezoid) */}
+        {/* Nozzle tip (tapered) */}
         <Line
           points={[
             faucetX - 6, spoutY + 5,
@@ -148,23 +167,25 @@ export default function MeasurementBench({ width = 400, height = 450, currentVol
             faucetX + 3.5, nozzleTipY,
             faucetX + 6, spoutY + 5,
           ]}
-          closed fill="#8B95A5"
-          stroke="#6B7B8B" strokeWidth={0.8}
+          closed
+          {...hGradient(faucetX - 6, faucetX + 6, [0, '#6F7881', 0.35, '#E6EAED', 0.6, '#B6BEC5', 1, '#5F6871'])}
+          stroke="rgba(60,70,80,0.6)" strokeWidth={0.6}
         />
 
-        {/* Handle (turns blue when open) */}
+        {/* Lever handle */}
         <Rect
-          x={faucetX + 10} y={faucetY + 5}
-          width={22} height={6}
-          fill={isFilling ? '#60A5FA' : '#718096'}
-          cornerRadius={3}
+          x={faucetX + 8} y={faucetY + 4}
+          width={24} height={7}
+          {...vGradient(0, 7, [0, '#F1F3F5', 0.5, '#B7BFC6', 1, '#79828B'])}
+          stroke="rgba(60,70,80,0.5)" strokeWidth={0.5}
+          cornerRadius={3.5}
         />
-        {/* Handle highlight */}
-        <Rect
-          x={faucetX + 12} y={faucetY + 6}
-          width={18} height={1.5}
-          fill="white" opacity={0.2}
-          cornerRadius={1}
+        {/* Hot/cold index (blue when the tap is open) */}
+        <Circle
+          x={faucetX + 28} y={faucetY + 7.5}
+          radius={2}
+          fill={isFilling ? '#2F7FD8' : '#7C8792'}
+          stroke="rgba(30,40,50,0.5)" strokeWidth={0.4}
         />
 
         {/* ======== WATER STREAM ======== */}
@@ -254,9 +275,9 @@ export default function MeasurementBench({ width = 400, height = 450, currentVol
 
         {/* Label */}
         <Text
-          x={centerX - 60} y={height - 18}
+          x={centerX - 60} y={height - 29}
           text={`Probeta ${maxVolume} mL`}
-          fontSize={12} fill="#64748B"
+          fontSize={11} fill={PALETTE.labelOnBench}
           fontFamily="IBM Plex Sans"
           width={120} align="center"
         />

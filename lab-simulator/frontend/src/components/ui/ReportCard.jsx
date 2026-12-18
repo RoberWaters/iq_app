@@ -17,23 +17,26 @@ export default function ReportCard({ report }) {
     }}>
       {/* Total score */}
       <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-        <div style={{ fontSize: '3rem', fontWeight: 700, color: scoreColor, fontFamily: 'var(--font-mono)' }}>
+        <div style={{ fontSize: '3rem', fontWeight: 600, color: scoreColor, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
           {total_score}
         </div>
         <div style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem' }}>
           de {max_score} puntos
         </div>
         <div style={{ marginTop: '8px' }}>
-          <ProgressBar value={total_score} max={max_score} color={scoreColor} height={10} />
+          <ProgressBar value={total_score} max={max_score} color={scoreColor} height={6} />
         </div>
         <div style={{
           marginTop: '12px',
-          padding: '8px 16px',
+          padding: '4px 14px',
           display: 'inline-block',
-          borderRadius: '20px',
-          fontSize: '0.85rem',
+          borderRadius: '3px',
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase',
+          fontSize: '0.75rem',
+          border: `1px solid ${passed ? '#C3DCCB' : '#E5C4C0'}`,
           fontWeight: 600,
-          background: passed ? '#F0FDF4' : '#FEF2F2',
+          background: passed ? '#EEF5F0' : '#F8EEED',
           color: passed ? 'var(--color-success)' : 'var(--color-error)',
         }}>
           {passed ? 'Aprobado' : 'No aprobado'}
@@ -44,10 +47,11 @@ export default function ReportCard({ report }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {criteria.map((c) => (
           <div key={c.criterion_id} style={{
-            padding: '12px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--color-bg)',
-            border: '1px solid var(--color-border-light)',
+            padding: '12px 14px',
+            borderRadius: '4px',
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderLeft: `3px solid ${c.score >= c.max_score ? 'var(--color-success)' : c.score > 0 ? 'var(--color-warning)' : 'var(--color-error)'}`,
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
               <span style={{ fontWeight: 500, fontSize: '0.9rem' }}>{c.criterion_label}</span>
@@ -73,11 +77,11 @@ export default function ReportCard({ report }) {
       <div style={{
         marginTop: '20px',
         padding: '14px',
-        background: '#F0F7FF',
-        borderRadius: 'var(--radius-md)',
+        background: 'var(--color-primary-tint)',
+        borderRadius: '4px',
         fontSize: '0.9rem',
         color: 'var(--color-text)',
-        border: '1px solid #BFDBFE',
+        border: '1px solid #C3D1E0',
       }}>
         {overall_feedback}
       </div>

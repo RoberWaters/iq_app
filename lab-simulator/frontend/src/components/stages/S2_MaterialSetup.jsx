@@ -8,29 +8,53 @@ import Button from '../common/Button';
 import * as api from '../../api/client';
 import '../../styles/stages.css';
 
-// Placement grid: items stand ON the table top (a trapezoid from 55 % to 92 % of
-// the canvas height, see ui/LabBench) in a back row and a front row; overflow
-// rows stack behind. Must match LabBench's ITEM_W / foot offset.
+// Placement grid: items stand ON the bench top. The main work zone spans 55 %
+// to 92 % of the canvas height (see ui/LabBench) with a back row and a front
+// row; overflow rows stack further back on the bench, which runs up to the
+// wall (15 % of the height). Rows are a full item (icon + 2-line label) apart
+// so no item covers the name of the one in front. Must match LabBench's
+// ITEM_W / foot offset.
 const ITEM_W = 120;
 const ITEM_FOOT_Y = 114; // y of the ground shadow inside a bench item
-function nextPosition(existingItems, { width, height }) {
-  const padX = 8;
-  const topY = height * 0.55;
-  const botY = height * 0.92;
-  const left = width * 0.12 + 10;
-  const right = width * 0.88 - 10;
-  const cols = Math.max(1, Math.floor((right - left + padX) / (ITEM_W + padX)));
-  const n = existingItems.length;
+const ROW_PITCH = 150;   // icon (110) + label (28) + gap
+function slotPosition(n, cols, { left, right, topY, botY, padX }) {
   const col = n % cols;
   const row = Math.floor(n / cols);
-  // Row 0 = back of the table, row 1 = front edge, then rows behind the table.
-  const baseline = row === 0 ? topY + (botY - topY) * 0.32
-    : row === 1 ? topY + (botY - topY) * 0.9
-      : topY - 10 - (row - 2) * 120;
+  // Row 0 = back of the work zone, row 1 = front edge, then rows behind.
+  const front = topY + (botY - topY) * 0.9;
+  const back = Math.min(topY + (botY - topY) * 0.32, front - ROW_PITCH);
+  // Never stack above the bench's back edge (15 % of the height = topY·15/55),
+  // so extra rows on narrow screens stay on the surface instead of the wall.
+  const minBaseline = topY * (15 / 55) + 24;
+  const baseline = row === 0 ? back
+    : row === 1 ? front
+      : Math.max(minBaseline, back - (row - 1) * ROW_PITCH);
   // Center the grid on the table instead of hugging the left edge.
   const gridWidth = cols * ITEM_W + (cols - 1) * padX;
   const startX = left + Math.max(0, (right - left - gridWidth) / 2);
   return { x: startX + col * (ITEM_W + padX), y: baseline - ITEM_FOOT_Y };
+}
+
+// First grid slot not covered by an item already on the bench. Items dropped
+// by drag sit wherever they were released, so counting them is not enough:
+// a click-placed item would land on top of a dragged one.
+function nextPosition(existingItems, { width, height }) {
+  const geo = {
+    padX: 8,
+    topY: height * 0.55,
+    botY: height * 0.92,
+    left: width * 0.12 + 10,
+    right: width * 0.88 - 10,
+  };
+  const cols = Math.max(1, Math.floor((geo.right - geo.left + geo.padX) / (ITEM_W + geo.padX)));
+  const collides = (pos) => existingItems.some((it) =>
+    Math.abs(it.x - pos.x) < ITEM_W - 10 && Math.abs(it.y - pos.y) < 70);
+  const limit = existingItems.length + cols * 2;
+  for (let n = 0; n <= limit; n++) {
+    const pos = slotPosition(n, cols, geo);
+    if (!collides(pos)) return pos;
+  }
+  return slotPosition(existingItems.length, cols, geo);
 }
 
 // Backend validation messages carry catalog IDs ("Faltan reactivos: KSCN-008M");
@@ -192,8 +216,8 @@ export default function S2_MaterialSetup() {
         {alternativeGroups.length > 0 && (
           <div style={{
             marginTop: '8px', padding: '8px 14px',
-            background: '#EFF6FF', borderRadius: 'var(--radius-md)',
-            border: '1px solid #BFDBFE', fontSize: '0.85rem', color: '#1D4ED8',
+            background: '#EEF2F7', borderRadius: 'var(--radius-md)',
+            border: '1px solid #C3D1E0', fontSize: '0.85rem', color: '#174A87',
           }}>
             {alternativeGroups.map((g) => (
               <p key={g.id || g.label} style={{ margin: '2px 0' }}>{g.label}</p>
@@ -220,10 +244,21 @@ export default function S2_MaterialSetup() {
             onResize={handleBenchResize}
           />
 
+          {/* Buttons sit above the feedback so verifying doesn't push
+              "Continuar" out from under the pointer. */}
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <Button onClick={handleVerify} variant="outline" style={{ flex: 1 }}>
+              Verificar selección
+            </Button>
+            <Button onClick={handleNext} disabled={!verified} style={{ flex: 1 }}>
+              Continuar
+            </Button>
+          </div>
+
           {errors.length > 0 && (
             <div style={{
-              padding: '12px', background: '#FEF2F2',
-              borderRadius: 'var(--radius-md)', border: '1px solid #FECACA',
+              padding: '12px', background: '#F8EEED',
+              borderRadius: 'var(--radius-md)', border: '1px solid #E5C4C0',
             }}>
               {errors.map((e, i) => (
                 <p key={i} style={{ color: 'var(--color-error)', fontSize: '0.85rem', margin: '4px 0' }}>{e}</p>
@@ -233,22 +268,14 @@ export default function S2_MaterialSetup() {
 
           {verified && (
             <div style={{
-              padding: '12px', background: '#F0FDF4',
-              borderRadius: 'var(--radius-md)', border: '1px solid #BBF7D0',
+              padding: '12px', background: '#EEF5F0',
+              borderRadius: 'var(--radius-md)', border: '1px solid #C3DCCB',
               color: 'var(--color-success)', fontWeight: 500, fontSize: '0.9rem',
             }}>
               Selección correcta de materiales
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <Button onClick={handleVerify} variant="outline" style={{ flex: 1 }}>
-              Verificar selección
-            </Button>
-            <Button onClick={handleNext} disabled={!verified} style={{ flex: 1 }}>
-              Continuar
-            </Button>
-          </div>
         </div>
       </div>
 

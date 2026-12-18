@@ -29,7 +29,7 @@ export default function MaterialCard({ id, name, type, category, selected, onCli
         padding: '10px 14px',
         borderRadius: 'var(--radius-md)',
         border: `2px solid ${selected ? 'var(--color-primary)' : 'var(--color-border)'}`,
-        background: selected ? '#EFF6FF' : 'var(--color-surface)',
+        background: selected ? '#EEF2F7' : 'var(--color-surface)',
         cursor: disabled ? 'default' : 'pointer',
         opacity: disabled ? 0.5 : 1,
         display: 'flex',

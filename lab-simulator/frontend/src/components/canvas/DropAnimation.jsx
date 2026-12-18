@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react';
 import { Group, Circle, Ellipse } from 'react-konva';
 import Konva from 'konva';
+import { sphereFill, shade } from './labTheme';
 
 /**
  * Single falling drop with real kinematics.
@@ -171,7 +172,7 @@ export default function DropAnimation({
         y={endY}
         radiusX={2}
         radiusY={0.6}
-        stroke={color}
+        stroke={shade(color, -0.25)}
         strokeWidth={1}
         opacity={0}
       />
@@ -182,16 +183,20 @@ export default function DropAnimation({
           x={x}
           y={endY}
           radius={1.5}
-          fill={color}
+          {...sphereFill(1.5, color)}
           opacity={0}
         />
       ))}
+      {/* Glossy spherical drop: radial gloss + thin refractive rim so even a
+          colourless titrant reads against the wall */}
       <Circle
         ref={dropRef}
         x={x}
         y={startY}
         radius={4}
-        fill={color}
+        {...sphereFill(4, color)}
+        stroke={shade(color, -0.45, 0.55)}
+        strokeWidth={0.5}
         opacity={0}
       />
     </Group>

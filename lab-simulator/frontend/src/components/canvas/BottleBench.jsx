@@ -1,10 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
-import { Stage, Layer, Group, Rect, Line, Text, Circle } from 'react-konva';
+import { Stage, Layer, Group, Rect, Line, Text, Ellipse } from 'react-konva';
 import GraduatedCylinder from './GraduatedCylinder';
 import Erlenmeyer from './Erlenmeyer';
 import PrecipitateEffect from './PrecipitateEffect';
 import PourAnimation from './PourAnimation';
 import FoilCover from './FoilCover';
+import LabEnvironment from './LabEnvironment';
+import {
+  PALETTE, MONO, glassBodyFill, glassStroke, glassInnerStroke, liquidBodyFill,
+  liquidDepthFill, shade, hGradient, vGradient, contactShadow,
+} from './labTheme';
 
 /**
  * Interactive bottle-to-graduated-cylinder-to-flask measurement canvas.
@@ -27,6 +32,163 @@ function setCursor(e, cursor) {
     const stage = e.target?.getStage?.();
     if (stage) stage.container().style.cursor = cursor;
   } catch { /* ignore */ }
+}
+
+// ── Reagent bottle (drawn in local coords, base centre at 0,0) ───────────────
+//
+// clear → borosilicate reagent bottle with a blue PP screw cap
+// amber → amber-glass dropper bottle with a black collar and rubber teat
+function ReagentBottle({
+  isAmber, bodyW, bodyH, neckW, neckH, capH, bulbH,
+  liquidColor, liquidOffset, label, showCap = true, showShadow = false,
+}) {
+  const hw = bodyW / 2;
+  const nw = neckW / 2;
+  const top = -bodyH;
+  const neckTop = top - neckH;
+  // Rounded heel, straight wall, sloped shoulder, neck with thread bead.
+  const outline = [
+    -hw + 4, 0, hw - 4, 0, hw, -4,
+    hw, top + 6,
+    hw - 3, top - 1,
+    nw + 3, neckTop + 8,
+    nw, neckTop + 4,
+    nw, neckTop,
+    -nw, neckTop,
+    -nw, neckTop + 4,
+    -nw - 3, neckTop + 8,
+    -hw + 3, top - 1,
+    -hw, top + 6,
+    -hw, -4,
+  ];
+
+  const bodyFill = isAmber
+    ? hGradient(-hw, hw, [
+      0, 'rgba(46, 20, 6, 0.95)',
+      0.12, 'rgba(110, 54, 18, 0.9)',
+      0.3, 'rgba(150, 82, 32, 0.82)',
+      0.6, 'rgba(126, 64, 22, 0.86)',
+      0.88, 'rgba(84, 38, 12, 0.92)',
+      1, 'rgba(40, 16, 4, 0.96)',
+    ])
+    : glassBodyFill(-hw, hw);
+  const edge = isAmber ? 'rgba(36, 16, 4, 0.9)' : PALETTE.glassEdge;
+
+  const liqTop = top + liquidOffset;
+  const liqW = bodyW - 5;
+  const labelW = isAmber ? 28 : 42;
+  const labelH = isAmber ? 28 : 38;
+  const labelY = top + bodyH * (isAmber ? 0.22 : 0.28);
+
+  return (
+    <Group>
+      <Ellipse x={0} y={0} {...contactShadow(hw + 10)} opacity={showShadow ? 1 : 0} />
+
+      {/* Liquid (behind the glass so it reads as being inside it) */}
+      <Rect
+        x={-liqW / 2} y={liqTop} width={liqW} height={Math.max(0.01, -3 - liqTop)}
+        {...liquidBodyFill(liquidColor, 0, liqW, isAmber ? 0.5 : 0.6)}
+        cornerRadius={[0, 0, 3, 3]}
+      />
+      <Rect
+        x={-nw + 1.5} y={neckTop + 3} width={neckW - 3} height={Math.max(0.01, neckH + 2)}
+        {...liquidBodyFill(liquidColor, 0, neckW - 3, isAmber ? 0.45 : 0.5)}
+      />
+
+      {/* Glass body */}
+      <Line points={outline} closed {...bodyFill} stroke={edge} strokeWidth={1} lineJoin="round" />
+      {/* Thick base */}
+      <Line points={[-hw + 3, -2, hw - 3, -2]} stroke={isAmber ? 'rgba(30,12,2,0.6)' : 'rgba(150,178,194,0.6)'} strokeWidth={2.6} />
+
+      {/* Meniscus */}
+      <Line
+        points={[-liqW / 2, liqTop - 1.4, -liqW / 4, liqTop, liqW / 4, liqTop, liqW / 2, liqTop - 1.4]}
+        stroke={isAmber ? 'rgba(20, 8, 2, 0.55)' : shade(liquidColor, -0.45, 0.8)}
+        strokeWidth={0.9} tension={0.3}
+      />
+
+      {/* Technical label */}
+      <Rect
+        x={-labelW / 2} y={labelY} width={labelW} height={labelH} cornerRadius={1}
+        {...vGradient(0, labelH, [0, '#FCFCF9', 1, '#E7E8E3'])}
+        stroke="rgba(50,60,70,0.35)" strokeWidth={0.5}
+      />
+      <Rect x={-labelW / 2} y={labelY} width={labelW} height={isAmber ? 3 : 4} fill="#3F5E7A" />
+      <Text
+        x={-labelW / 2} y={labelY + (isAmber ? 6 : 8)} width={labelW}
+        text={label} fontSize={isAmber ? 6.5 : 7.5} fill="#1F2A33" fontStyle="bold"
+        fontFamily={MONO} align="center" lineHeight={1.25}
+      />
+      <Line
+        points={[-labelW / 2 + 3, labelY + labelH - 4, labelW / 2 - 3, labelY + labelH - 4]}
+        stroke="rgba(60,70,80,0.35)" strokeWidth={0.5}
+      />
+
+      {/* Speculars */}
+      <Line points={[-hw + 4, top + 8, -hw + 4, -8]} stroke="white" strokeWidth={isAmber ? 2 : 3}
+        opacity={isAmber ? 0.28 : 0.5} lineCap="round" />
+      <Line points={[-hw + 8.5, top + 12, -hw + 8.5, -14]} stroke="white" strokeWidth={0.8}
+        opacity={isAmber ? 0.15 : 0.3} lineCap="round" />
+      <Line points={[hw - 3, top + 10, hw - 3, -10]} stroke={isAmber ? '#E0A060' : 'white'} strokeWidth={1}
+        opacity={0.3} lineCap="round" />
+      <Line points={[-nw + 1.5, neckTop + 2, -nw + 1.5, neckTop + neckH - 2]} stroke="white" strokeWidth={1}
+        opacity={0.4} lineCap="round" />
+
+      {/* Neck lip */}
+      <Rect
+        x={-nw - 1} y={neckTop - 2} width={neckW + 2} height={4} cornerRadius={2}
+        fill={isAmber ? '#5A2A0C' : 'rgba(214, 226, 234, 0.9)'} stroke={edge} strokeWidth={0.7}
+      />
+
+      {/* === Blue PP screw cap (clear style) === */}
+      <Group opacity={!isAmber && showCap ? 1 : 0}>
+        <Rect
+          x={-nw - 2.5} y={neckTop - capH - 3} width={neckW + 5} height={Math.max(1, capH + 1)}
+          cornerRadius={[2.5, 2.5, 1, 1]}
+          {...hGradient(-nw - 2.5, nw + 2.5, [0, '#142F5A', 0.3, '#3A6DB5', 0.55, '#2A5598', 1, '#10264A'])}
+          stroke="#0C1D38" strokeWidth={0.6}
+        />
+        {Array.from({ length: 6 }, (_, i) => (
+          <Line
+            key={`rib-${i}`}
+            points={[-nw - 0.5 + i * ((neckW + 1) / 5), neckTop - capH - 1.5, -nw - 0.5 + i * ((neckW + 1) / 5), neckTop - 2.5]}
+            stroke="rgba(8, 20, 40, 0.45)" strokeWidth={0.6}
+          />
+        ))}
+      </Group>
+
+      {/* === Dropper: black collar + rubber teat (amber style) === */}
+      <Group opacity={isAmber ? 1 : 0}>
+        <Rect x={-0.9} y={neckTop - bulbH + 4} width={1.8} height={bulbH + neckH - 2}
+          fill="rgba(220, 200, 170, 0.5)" />
+        <Rect
+          x={-nw - 1.5} y={neckTop - 6} width={neckW + 3} height={7} cornerRadius={1}
+          {...vGradient(0, 7, [0, '#4A4F55', 0.4, '#24272B', 1, '#0F1113'])}
+        />
+        <Rect
+          x={-6.5} y={neckTop - bulbH + 1} width={13} height={bulbH - 6}
+          cornerRadius={[6.5, 6.5, 3, 3]}
+          {...hGradient(-6.5, 6.5, [0, '#141516', 0.3, '#3A3C3F', 0.55, '#26282A', 1, '#0C0D0E'])}
+        />
+        <Line points={[-3.5, neckTop - bulbH + 5, -3.5, neckTop - 8]} stroke="white" strokeWidth={1}
+          opacity={0.18} lineCap="round" />
+      </Group>
+    </Group>
+  );
+}
+
+/** Loose cap lying on the bench while the bottle is poured. */
+function LooseCap({ x, y, w, h, opacity }) {
+  return (
+    <Group x={x} y={y} opacity={opacity} listening={false}>
+      <Ellipse x={w / 2} y={h + 0.5} {...contactShadow(w * 0.7)} />
+      <Rect
+        x={0} y={0} width={w} height={h} cornerRadius={[2.5, 2.5, 1, 1]}
+        {...hGradient(0, w, [0, '#142F5A', 0.3, '#3A6DB5', 0.55, '#2A5598', 1, '#10264A'])}
+        stroke="#0C1D38" strokeWidth={0.6}
+      />
+    </Group>
+  );
 }
 
 export default function BottleBench({
@@ -65,16 +227,12 @@ export default function BottleBench({
 }) {
   // ── Bottle style (clear vs amber) ────────────────────────────
   const isAmber = bottleStyle === 'amber';
-  const bottleGlass = isAmber ? '#8B5E3C' : '#F0F4F8';
-  const bottleStroke = isAmber ? '#6B3A1F' : '#94A3B8';
-  const bottleHighlight = isAmber ? '#C4875A' : 'white';
-  const bottleHighlightOp = isAmber ? 0.25 : 0.3;
-  const bottleCapFill = isAmber ? '#B22222' : '#1E40AF';
-  const bottleCapStrokeFill = isAmber ? '#8B1A1A' : '#1E3A8A';
-  const bottleLiquidOp = isAmber ? 0.25 : 0.55;
-  const bottleNeckLiquidOp = isAmber ? 0.2 : 0.4;
   // ── Layout (shifts left when flask is visible) ─────────────────
   const benchY = height - 20;
+  // The layout below is designed for a 600 px canvas; a wider canvas (it
+  // fills its card) just centres the apparatus. Purely a translation, so
+  // every hold target, tilt pivot and pour stream keeps its relative geometry.
+  const contentOffsetX = Math.max(0, (width - 600) / 2);
 
   const bottleStandX = showFlask ? 88 : 120;
   const cylX = showFlask ? 235 : 320;
@@ -95,12 +253,12 @@ export default function BottleBench({
   const bottleBulbH = 20; // rubber dropper bulb height (amber only)
   const bottleTopH = isAmber ? bottleBulbH : bottleCapH;
   const bottleTotalH = bottleBodyH + bottleNeckH + bottleTopH;
+  // Distance from the base to the point the liquid leaves the bottle: the
+  // open neck lip for the screw-cap bottle (the cap is set aside while
+  // pouring), the dropper top for the amber dropper bottle.
+  const bottleSpoutLen = isAmber ? bottleTotalH : bottleBodyH + bottleNeckH + 2;
 
   const bottleBaseY = benchY - 4;
-  const bottleBodyTop = bottleBaseY - bottleBodyH;
-  const bottleNeckTop = bottleBodyTop - bottleNeckH;
-  const bottleLiquidTop = bottleBodyTop + (isAmber ? 10 : 16);
-  const bottleLiquidH = bottleBaseY - bottleLiquidTop - 4;
 
   // ── Flask geometry (matches Erlenmeyer component defaults) ────
   const flaskTotalH = 160; // 120 body + 40 neck
@@ -237,14 +395,14 @@ export default function BottleBench({
 
   const targetSpoutX = cylX - cylTubeW / 2 - 5;
   const targetSpoutY = cylSpoutY;
-  const targetPivotX = targetSpoutX - bottleTotalH * Math.sin(tiltRad);
-  const targetPivotY = targetSpoutY + bottleTotalH * Math.cos(tiltRad);
+  const targetPivotX = targetSpoutX - bottleSpoutLen * Math.sin(tiltRad);
+  const targetPivotY = targetSpoutY + bottleSpoutLen * Math.cos(tiltRad);
 
   const bottlePivotX = bottleStandX + tiltProgress * (targetPivotX - bottleStandX);
   const bottlePivotY = bottleBaseY + tiltProgress * (targetPivotY - bottleBaseY);
 
-  const bottleSpoutX = bottlePivotX + bottleTotalH * Math.sin(tiltRad);
-  const bottleSpoutY = bottlePivotY - bottleTotalH * Math.cos(tiltRad);
+  const bottleSpoutX = bottlePivotX + bottleSpoutLen * Math.sin(tiltRad);
+  const bottleSpoutY = bottlePivotY - bottleSpoutLen * Math.cos(tiltRad);
 
   // Cylinder tilt for pour-to-flask
   const cylMaxTiltDeg = 100;
@@ -265,6 +423,13 @@ export default function BottleBench({
   const cylSpoutWorldX = cylAnimX + cylTotalH * Math.sin(cylTiltRad);
   const cylSpoutWorldY = cylAnimY - cylTotalH * Math.cos(cylTiltRad);
 
+  // Pour streams land on the liquid surface inside the receiving vessel
+  // (not on its rim/mouth), as drawn.
+  const cylSurfaceY = cylY + cylTubeH * (1 - Math.min(1, Math.max(0, currentVolume / maxVolume))) - 2;
+  const flaskSurfaceY = flaskShape === 'beaker'
+    ? benchY - 3 - beakerLiquidH
+    : flaskMouthY + 158 - Math.max(0.015, flaskFillLevel) * 120;
+
   // Pour streams
   const bottlePourActive = tiltProgress > 0.55 && isFilling;
   const cylPourActive = isDraining && cylTiltProgress > 0.5 && currentVolume > 0;
@@ -277,477 +442,273 @@ export default function BottleBench({
   return (
     <Stage width={width} height={height}>
       <Layer>
-        {/* Bench surface */}
-        <Rect
-          x={0} y={benchY} width={width} height={20}
-          fill="#E2E8F0" cornerRadius={[4, 4, 0, 0]}
-        />
+        {/* Lab wall + epoxy bench (always the first child) */}
+        <LabEnvironment width={width} height={height} benchY={benchY} frontDepth={14} edgeH={6} />
 
-        {/* ── FLASK (Erlenmeyer or beaker, always rendered) ───── */}
-        <Group opacity={showFlask ? 1 : 0}>
-          <Group opacity={flaskShape === 'erlenmeyer' ? 1 : 0}>
-            <Erlenmeyer
-              x={flaskCenterX}
-              y={flaskMouthY}
-              fillLevel={flaskFillLevel}
-              liquidColor={flaskLiquidColor}
-              capacity={flaskCapacity}
-            />
-          </Group>
+        {/* Apparatus, centred when the canvas is wider than its 600 px layout */}
+        <Group x={contentOffsetX}>
 
-          {/* Beaker variant (P6 dissolution step) */}
-          <Group opacity={flaskShape === 'beaker' ? 1 : 0}>
-            {/* Liquid clipped to beaker interior */}
-            <Group
-              clipFunc={(ctx) => {
-                ctx.beginPath();
-                ctx.moveTo(flaskCenterX - 45, beakerTopY + 2);
-                ctx.lineTo(flaskCenterX + 45, beakerTopY + 2);
-                ctx.lineTo(flaskCenterX + 49, benchY - 2);
-                ctx.lineTo(flaskCenterX - 49, benchY - 2);
-                ctx.closePath();
-              }}
-            >
-              <Rect
-                x={flaskCenterX - 50}
-                y={benchY - 2 - beakerLiquidH}
-                width={100}
-                height={Math.max(0.01, beakerLiquidH)}
-                fill={flaskLiquidColor}
-                opacity={0.85}
+          {/* ── FLASK (Erlenmeyer or beaker, always rendered) ───── */}
+          <Group opacity={showFlask ? 1 : 0}>
+            <Group opacity={flaskShape === 'erlenmeyer' ? 1 : 0}>
+              <Erlenmeyer
+                x={flaskCenterX}
+                y={flaskMouthY}
+                fillLevel={flaskFillLevel}
+                liquidColor={flaskLiquidColor}
+                capacity={flaskCapacity}
               />
             </Group>
-            {/* Glass body */}
-            <Line
-              points={[
-                flaskCenterX - 48, beakerTopY,
-                flaskCenterX + 48, beakerTopY,
-                flaskCenterX + 52, benchY - 4,
-                flaskCenterX + 48, benchY,
-                flaskCenterX - 48, benchY,
-                flaskCenterX - 52, benchY - 4,
+
+            {/* Beaker variant (P6 dissolution step) */}
+            <Group opacity={flaskShape === 'beaker' ? 1 : 0}>
+              <Ellipse x={flaskCenterX} y={benchY} {...contactShadow(62)} />
+              {/* Liquid clipped to beaker interior */}
+              <Group
+                clipFunc={(ctx) => {
+                  ctx.beginPath();
+                  ctx.moveTo(flaskCenterX - 45, beakerTopY + 2);
+                  ctx.lineTo(flaskCenterX + 45, beakerTopY + 2);
+                  ctx.lineTo(flaskCenterX + 49, benchY - 2);
+                  ctx.lineTo(flaskCenterX - 49, benchY - 2);
+                  ctx.closePath();
+                }}
+              >
+                <Rect
+                  x={flaskCenterX - 50}
+                  y={benchY - 2 - beakerLiquidH}
+                  width={100}
+                  height={Math.max(0.01, beakerLiquidH)}
+                  {...liquidBodyFill(flaskLiquidColor, 0, 100, 0.72)}
+                />
+                <Rect
+                  x={flaskCenterX - 50}
+                  y={benchY - 2 - beakerLiquidH}
+                  width={100}
+                  height={Math.max(0.01, beakerLiquidH)}
+                  {...liquidDepthFill(0, Math.max(1, beakerLiquidH), flaskLiquidColor)}
+                />
+              </Group>
+              {/* Concave meniscus */}
+              <Line
+                points={[
+                  flaskCenterX - 47, benchY - 4 - beakerLiquidH,
+                  flaskCenterX - 30, benchY - 2 - beakerLiquidH,
+                  flaskCenterX + 30, benchY - 2 - beakerLiquidH,
+                  flaskCenterX + 47, benchY - 4 - beakerLiquidH,
+                ]}
+                tension={0.3}
+                stroke={shade(flaskLiquidColor, -0.45, 0.85)} strokeWidth={1.1}
+                opacity={beakerLiquidH > 2 ? 1 : 0}
+              />
+              {/* Glass body */}
+              <Line
+                points={[
+                  flaskCenterX - 48, beakerTopY,
+                  flaskCenterX + 48, beakerTopY,
+                  flaskCenterX + 52, benchY - 4,
+                  flaskCenterX + 48, benchY,
+                  flaskCenterX - 48, benchY,
+                  flaskCenterX - 52, benchY - 4,
+                ]}
+                closed
+                {...glassBodyFill(flaskCenterX - 52, flaskCenterX + 52)}
+                {...glassStroke}
+              />
+              <Line points={[flaskCenterX - 49, benchY - 2.5, flaskCenterX + 49, benchY - 2.5]} stroke="rgba(150,178,194,0.6)" strokeWidth={2.6} />
+              {/* Rim + pour spout */}
+              <Line points={[flaskCenterX - 48, beakerTopY, flaskCenterX + 48, beakerTopY]} stroke={PALETTE.glassRim} strokeWidth={2.4} lineCap="round" />
+              <Line points={[flaskCenterX - 48, beakerTopY, flaskCenterX - 57, beakerTopY - 8, flaskCenterX - 38, beakerTopY]} closed stroke={PALETTE.glassEdge} strokeWidth={0.8} fill="rgba(200,214,224,0.6)" />
+              {/* Engraved graduations */}
+              <Line points={[flaskCenterX + 30, beakerTopY + 24, flaskCenterX + 42, beakerTopY + 24]} stroke={PALETTE.engrave} strokeWidth={0.9} />
+              <Line points={[flaskCenterX + 35, beakerTopY + 35, flaskCenterX + 43, beakerTopY + 35]} stroke={PALETTE.engrave} strokeWidth={0.6} />
+              <Line points={[flaskCenterX + 32, beakerTopY + 46, flaskCenterX + 44, beakerTopY + 46]} stroke={PALETTE.engrave} strokeWidth={0.9} />
+              <Line points={[flaskCenterX + 37, beakerTopY + 57, flaskCenterX + 45, beakerTopY + 57]} stroke={PALETTE.engrave} strokeWidth={0.6} />
+              <Line points={[flaskCenterX + 34, beakerTopY + 68, flaskCenterX + 46, beakerTopY + 68]} stroke={PALETTE.engrave} strokeWidth={0.9} />
+              <Text x={flaskCenterX + 12} y={beakerTopY + 20} text="200" fontSize={6.5} fontFamily={MONO} fill={PALETTE.engraveText} />
+              <Text x={flaskCenterX + 14} y={beakerTopY + 42} text="150" fontSize={6.5} fontFamily={MONO} fill={PALETTE.engraveText} />
+              <Text x={flaskCenterX + 16} y={beakerTopY + 64} text="100" fontSize={6.5} fontFamily={MONO} fill={PALETTE.engraveText} />
+              {/* Inner wall + speculars */}
+              <Line points={[flaskCenterX - 45.5, beakerTopY + 3, flaskCenterX - 49.2, benchY - 5]} {...glassInnerStroke} opacity={0.7} />
+              <Line points={[flaskCenterX - 42, beakerTopY + 8, flaskCenterX - 45, benchY - 12]} stroke="white" strokeWidth={3} opacity={0.4} lineCap="round" />
+              <Line points={[flaskCenterX + 44, beakerTopY + 14, flaskCenterX + 47, benchY - 16]} stroke="white" strokeWidth={1} opacity={0.3} lineCap="round" />
+            </Group>
+
+            {/* Precipitate mound — existing from previous steps + growing from current drain */}
+            <PrecipitateEffect
+              x={flaskCenterX}
+              y={flaskMouthY + 40}
+              width={140 * 0.7}
+              height={120}
+              layers={[
+                // Existing precipitate from previous steps. Fades out while the
+                // current pour dissolves it (P6: salt dissolving in water).
+                ...(existingPrecipitate ? [{
+                  type: existingPrecipitate.type || 'granular',
+                  color: existingPrecipitate.color || '#FFFFFF',
+                  opacity: (existingPrecipitate.opacity || 0.8) * Math.max(0, 1 - existingPrecipitateFade),
+                  density: existingPrecipitate.density || 0.65,
+                }] : []),
+                // New precipitate growing during current drain
+                ...(precipitate && precipitateProgress > 0 ? [{
+                  type: precipitate.type || 'granular',
+                  color: precipitate.color || '#FFFFFF',
+                  opacity: (precipitate.opacity || 0.8) * Math.min(1, precipitateProgress),
+                  density: (0.65) * Math.min(1, precipitateProgress),
+                }] : []),
               ]}
-              closed
-              fill="rgba(232,244,253,0.30)"
-              stroke="#94A3B8"
-              strokeWidth={1.5}
+              visible={existingPrecipitate != null || (precipitate != null && precipitateProgress > 0)}
             />
-            {/* Rim + pour spout */}
-            <Line points={[flaskCenterX - 48, beakerTopY, flaskCenterX + 48, beakerTopY]} stroke="#94A3B8" strokeWidth={2.2} lineCap="round" />
-            <Line points={[flaskCenterX - 48, beakerTopY, flaskCenterX - 57, beakerTopY - 8, flaskCenterX - 38, beakerTopY]} closed stroke="#94A3B8" strokeWidth={1.2} fill="rgba(208,216,224,0.55)" />
-            {/* Graduations */}
-            <Line points={[flaskCenterX + 30, beakerTopY + 24, flaskCenterX + 42, beakerTopY + 24]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
-            <Line points={[flaskCenterX + 32, beakerTopY + 46, flaskCenterX + 44, beakerTopY + 46]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
-            <Line points={[flaskCenterX + 34, beakerTopY + 68, flaskCenterX + 46, beakerTopY + 68]} stroke="#5A6F82" strokeWidth={1} opacity={0.55} />
-            {/* Glass highlight */}
-            <Rect x={flaskCenterX - 44} y={beakerTopY + 8} width={4} height={92} fill="white" opacity={0.25} cornerRadius={2} />
+
+            {/* Aluminum foil cover (always rendered, opacity-toggled) */}
+            <FoilCover
+              x={flaskCenterX}
+              y={flaskMouthY}
+              visible={foilCovered}
+            />
+
+            {/* Flask label */}
+            <Text
+              x={flaskCenterX - 60}
+              y={benchY + 3}
+              width={120}
+              text={flaskLabel}
+              fontSize={10}
+              fill={PALETTE.labelOnBench}
+              fontFamily="IBM Plex Sans"
+              align="center"
+            />
+
+            {/* Flask content label */}
+            <Text
+              x={flaskCenterX - 45}
+              y={benchY - 25}
+              width={90}
+              text={flaskContentLabel}
+              fontSize={9}
+              fill={PALETTE.engraveText}
+              fontFamily="IBM Plex Sans"
+              align="center"
+              opacity={0.7}
+              lineHeight={1.2}
+            />
           </Group>
 
-          {/* Precipitate mound — existing from previous steps + growing from current drain */}
-          <PrecipitateEffect
-            x={flaskCenterX}
-            y={flaskMouthY + 40}
-            width={140 * 0.7}
-            height={120}
-            layers={[
-              // Existing precipitate from previous steps. Fades out while the
-              // current pour dissolves it (P6: salt dissolving in water).
-              ...(existingPrecipitate ? [{
-                type: existingPrecipitate.type || 'granular',
-                color: existingPrecipitate.color || '#FFFFFF',
-                opacity: (existingPrecipitate.opacity || 0.8) * Math.max(0, 1 - existingPrecipitateFade),
-                density: existingPrecipitate.density || 0.65,
-              }] : []),
-              // New precipitate growing during current drain
-              ...(precipitate && precipitateProgress > 0 ? [{
-                type: precipitate.type || 'granular',
-                color: precipitate.color || '#FFFFFF',
-                opacity: (precipitate.opacity || 0.8) * Math.min(1, precipitateProgress),
-                density: (0.65) * Math.min(1, precipitateProgress),
-              }] : []),
-            ]}
-            visible={existingPrecipitate != null || (precipitate != null && precipitateProgress > 0)}
+          {/* ── BOTTLE (upright, hidden while tilting) ─────────────── */}
+          <Group
+            opacity={showBottle && tiltProgress <= 0.01 ? 1 : 0}
+            listening={bottleListening}
+            onPointerDown={() => setTimeout(() => onBottlePress?.(), 0)}
+            onMouseEnter={(e) => setCursor(e, 'grab')}
+            onMouseLeave={(e) => setCursor(e, 'default')}
+          >
+            <Group x={bottleStandX} y={bottleBaseY}>
+              <ReagentBottle
+                isAmber={isAmber}
+                bodyW={bottleBodyW} bodyH={bottleBodyH}
+                neckW={bottleNeckW} neckH={bottleNeckH}
+                capH={bottleCapH} bulbH={bottleBulbH}
+                liquidColor={liquidColor}
+                liquidOffset={isAmber ? 10 : 16}
+                label={sampleName}
+                showShadow
+              />
+              {/* Generous press target over the whole bottle */}
+              <Rect
+                x={-bottleBodyW / 2 - 6} y={-bottleTotalH - 6}
+                width={bottleBodyW + 12} height={bottleTotalH + 8}
+                fill="rgba(0,0,0,0.001)"
+              />
+            </Group>
+          </Group>
+
+          {/* ── BOTTLE (tilting, visible only while pouring to cylinder) ── */}
+          <Group
+            x={bottlePivotX}
+            y={bottlePivotY}
+            rotation={tiltDeg}
+            opacity={showBottle && tiltProgress > 0.01 ? 1 : 0}
+            listening={false}
+          >
+            <ReagentBottle
+              isAmber={isAmber}
+              bodyW={bottleBodyW} bodyH={bottleBodyH}
+              neckW={bottleNeckW} neckH={bottleNeckH}
+              capH={bottleCapH} bulbH={bottleBulbH}
+              liquidColor={liquidColor}
+              liquidOffset={isAmber ? 10 : 16}
+              label={sampleName}
+              showCap={false}
+            />
+          </Group>
+
+          {/* Cap resting on the bench while the bottle is tilted (clear style only) */}
+          <LooseCap
+            x={bottleStandX + bottleBodyW / 2 + 10}
+            y={benchY - Math.max(1, bottleCapH + 1)}
+            w={bottleNeckW + 5} h={Math.max(1, bottleCapH + 1)}
+            opacity={showBottle && tiltProgress > 0.01 && !isAmber ? 1 : 0}
           />
 
-          {/* Aluminum foil cover (always rendered, opacity-toggled) */}
-          <FoilCover
-            x={flaskCenterX}
-            y={flaskMouthY}
-            visible={foilCovered}
+          {/* ── POUR STREAM: bottle → cylinder ──────────────────── */}
+          <PourAnimation
+            fromX={bottleSpoutX}
+            fromY={bottleSpoutY}
+            toX={cylX}
+            toY={cylSurfaceY}
+            isPouring={showBottle && bottlePourActive}
+            color={liquidColor}
           />
 
-          {/* Flask label */}
+          {/* ── GRADUATED CYLINDER (in rotated group for tilt) ──── */}
+          <Group
+            x={cylAnimX} y={cylAnimY} rotation={cylTiltDeg}
+            listening={cylinderListening}
+            onPointerDown={() => setTimeout(() => onCylinderPress?.(), 0)}
+            onMouseEnter={(e) => { if (currentVolume > 0) setCursor(e, 'grab'); }}
+            onMouseLeave={(e) => setCursor(e, 'default')}
+          >
+            <GraduatedCylinder
+              x={0}
+              y={-(cylTubeH + 10)}
+              capacity={maxVolume}
+              currentVolume={currentVolume}
+              liquidColor={liquidColor}
+              isFlowing={isFilling}
+              animTime={animTime}
+              tubeWidth={cylTubeW}
+              tubeHeight={cylTubeH}
+              baseWidth={50}
+              tiltDeg={cylTiltDeg}
+            />
+          </Group>
+
+          {/* ── POUR STREAM: cylinder → flask ───────────────────── */}
+          <PourAnimation
+            fromX={cylSpoutWorldX}
+            fromY={cylSpoutWorldY}
+            toX={flaskCenterX + (flaskShape === 'beaker' ? 0 : 8)}
+            toY={flaskSurfaceY}
+            isPouring={cylPourActive}
+            color={liquidColor}
+          />
+
+          {/* Labels */}
           <Text
-            x={flaskCenterX - 60}
-            y={benchY + 3}
-            width={120}
-            text={flaskLabel}
-            fontSize={10}
-            fill="#64748B"
-            fontFamily="IBM Plex Sans"
-            align="center"
-          />
-
-          {/* Flask content label */}
-          <Text
-            x={flaskCenterX - 45}
-            y={benchY - 25}
-            width={90}
-            text={flaskContentLabel}
-            fontSize={9}
-            fill="#64748B"
-            fontFamily="IBM Plex Sans"
-            align="center"
-            opacity={0.7}
-            lineHeight={1.2}
-          />
-        </Group>
-
-        {/* ── BOTTLE (upright, hidden while tilting) ─────────────── */}
-        <Group
-          opacity={showBottle && tiltProgress <= 0.01 ? 1 : 0}
-          listening={bottleListening}
-          onPointerDown={() => setTimeout(() => onBottlePress?.(), 0)}
-          onMouseEnter={(e) => setCursor(e, 'grab')}
-          onMouseLeave={(e) => setCursor(e, 'default')}
-        >
-          {/* Body */}
-          <Rect
-            x={bottleStandX - bottleBodyW / 2}
-            y={bottleBodyTop}
-            width={bottleBodyW}
-            height={bottleBodyH}
-            fill={bottleGlass}
-            stroke={bottleStroke}
-            strokeWidth={1.2}
-            cornerRadius={isAmber ? [2, 2, 6, 6] : [2, 2, 4, 4]}
-          />
-
-          {/* Liquid inside */}
-          <Rect
-            x={bottleStandX - bottleBodyW / 2 + 3}
-            y={bottleLiquidTop}
-            width={bottleBodyW - 6}
-            height={bottleLiquidH}
-            fill={liquidColor}
-            opacity={bottleLiquidOp}
-            cornerRadius={[0, 0, 3, 3]}
-          />
-
-          {/* Liquid meniscus */}
-          <Line
-            points={[
-              bottleStandX - bottleBodyW / 2 + 3, bottleLiquidTop,
-              bottleStandX + bottleBodyW / 2 - 3, bottleLiquidTop,
-            ]}
-            stroke={isAmber ? '#6B3A1F' : '#8EAAB8'} strokeWidth={0.8} opacity={0.4}
-          />
-
-          {/* Glass highlights */}
-          <Rect
-            x={bottleStandX - bottleBodyW / 2 + 4}
-            y={bottleBodyTop + 8}
-            width={isAmber ? 3 : 4} height={bottleBodyH - 16}
-            fill={bottleHighlight} opacity={bottleHighlightOp} cornerRadius={2}
-          />
-          <Rect
-            x={bottleStandX + bottleBodyW / 2 - (isAmber ? 8 : 10)}
-            y={bottleBodyTop + 12}
-            width={2} height={bottleBodyH - 24}
-            fill={bottleHighlight} opacity={bottleHighlightOp * 0.5} cornerRadius={1}
-          />
-
-          {/* Label */}
-          <Rect
-            x={bottleStandX - (isAmber ? 14 : 22)}
-            y={bottleBodyTop + bottleBodyH * (isAmber ? 0.22 : 0.28)}
-            width={isAmber ? 28 : 44} height={isAmber ? 28 : 38}
-            fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={0.5} cornerRadius={2}
+            x={cylX - 50} y={cylY - 18}
+            text={`Probeta ${maxVolume} mL`}
+            fontSize={11} fill={PALETTE.labelOnWall}
+            fontFamily="IBM Plex Sans" width={100} align="center"
+            opacity={cylTiltProgress > 0.3 || tiltProgress > 0.3 ? 0 : 1}
           />
           <Text
-            x={bottleStandX - (isAmber ? 14 : 22)}
-            y={bottleBodyTop + bottleBodyH * (isAmber ? 0.22 : 0.28) + (isAmber ? 4 : 6)}
-            width={isAmber ? 28 : 44}
-            text={sampleName}
-            fontSize={isAmber ? 7 : 8} fill="#334155"
-            fontFamily="IBM Plex Sans" align="center" lineHeight={1.3}
-          />
-
-          {/* Neck (trapezoid shoulder) */}
-          <Line
-            points={[
-              bottleStandX - bottleBodyW / 2, bottleBodyTop,
-              bottleStandX - bottleNeckW / 2, bottleNeckTop,
-              bottleStandX + bottleNeckW / 2, bottleNeckTop,
-              bottleStandX + bottleBodyW / 2, bottleBodyTop,
-            ]}
-            closed fill={bottleGlass} stroke={bottleStroke} strokeWidth={1.2}
-          />
-
-          {/* Liquid in neck */}
-          <Rect
-            x={bottleStandX - bottleNeckW / 2 + 2}
-            y={bottleNeckTop + 3}
-            width={bottleNeckW - 4} height={bottleNeckH - 3}
-            fill={liquidColor} opacity={bottleNeckLiquidOp}
-          />
-
-          {/* Neck rim */}
-          <Rect
-            x={bottleStandX - bottleNeckW / 2 - 1}
-            y={bottleNeckTop - 2}
-            width={bottleNeckW + 2} height={4}
-            fill={isAmber ? '#A0734D' : '#E2E8F0'} stroke={bottleStroke} strokeWidth={0.8} cornerRadius={2}
-          />
-
-          {/* === Standard screw cap (clear style) === */}
-          <Rect
-            x={bottleStandX - bottleNeckW / 2 - 2}
-            y={bottleNeckTop - bottleCapH - 3}
-            width={bottleNeckW + 4} height={Math.max(1, bottleCapH)}
-            fill={bottleCapFill} stroke={bottleCapStrokeFill} strokeWidth={1}
-            cornerRadius={[3, 3, 0, 0]}
-            opacity={isAmber ? 0 : 1}
-          />
-          <Rect
-            x={bottleStandX - bottleNeckW / 2}
-            y={bottleNeckTop - bottleCapH - 1}
-            width={bottleNeckW} height={3}
-            fill="white" cornerRadius={1}
-            opacity={isAmber ? 0 : 0.2}
-          />
-
-          {/* === Rubber dropper bulb (amber style) === */}
-          {/* Glass dropper tube */}
-          <Rect
-            x={bottleStandX - 1}
-            y={bottleNeckTop - bottleBulbH + 4}
-            width={2} height={bottleBulbH + bottleNeckH - 2}
-            fill="#C8B89A" stroke="#A09070" strokeWidth={0.4}
-            opacity={isAmber ? 0.6 : 0}
-          />
-          {/* Rubber collar (connects bulb to neck) */}
-          <Rect
-            x={bottleStandX - bottleNeckW / 2 - 1}
-            y={bottleNeckTop - 5}
-            width={bottleNeckW + 2} height={6}
-            fill="#1A1A1A"
-            cornerRadius={1}
-            opacity={isAmber ? 1 : 0}
-          />
-          {/* Rubber bulb body */}
-          <Rect
-            x={bottleStandX - 7}
-            y={bottleNeckTop - bottleBulbH + 2}
-            width={14} height={bottleBulbH - 6}
-            fill="#2D2D2D" stroke="#1A1A1A" strokeWidth={0.6}
-            cornerRadius={[7, 7, 4, 4]}
-            opacity={isAmber ? 1 : 0}
-          />
-          {/* Bulb highlight */}
-          <Rect
-            x={bottleStandX - 4}
-            y={bottleNeckTop - bottleBulbH + 5}
-            width={3} height={bottleBulbH - 12}
-            fill="#555" cornerRadius={2}
-            opacity={isAmber ? 0.3 : 0}
-          />
-          {/* Bulb top (rounded) */}
-          <Circle
-            x={bottleStandX}
-            y={bottleNeckTop - bottleBulbH + 4}
-            radius={6}
-            fill="#333333"
-            opacity={isAmber ? 1 : 0}
+            x={bottleStandX - 45} y={benchY + 2}
+            text={sampleName.replace('\n', ' ')}
+            fontSize={10.5} fill={PALETTE.labelOnBench}
+            fontFamily="IBM Plex Sans" width={90} align="center"
+            opacity={showBottle ? 1 : 0}
           />
         </Group>
-
-        {/* ── BOTTLE (tilting, visible only while pouring to cylinder) ── */}
-        <Group
-          x={bottlePivotX}
-          y={bottlePivotY}
-          rotation={tiltDeg}
-          opacity={showBottle && tiltProgress > 0.01 ? 1 : 0}
-          listening={false}
-        >
-          {/* Body */}
-          <Rect
-            x={-bottleBodyW / 2}
-            y={-bottleBodyH}
-            width={bottleBodyW}
-            height={bottleBodyH}
-            fill={bottleGlass}
-            stroke={bottleStroke}
-            strokeWidth={1.2}
-            cornerRadius={isAmber ? [2, 2, 6, 6] : [2, 2, 4, 4]}
-          />
-
-          {/* Liquid inside */}
-          <Rect
-            x={-bottleBodyW / 2 + 3}
-            y={-bottleBodyH + (isAmber ? 10 : 16)}
-            width={bottleBodyW - 6}
-            height={bottleLiquidH}
-            fill={liquidColor}
-            opacity={bottleLiquidOp}
-            cornerRadius={[0, 0, 3, 3]}
-          />
-
-          {/* Glass highlights */}
-          <Rect
-            x={-bottleBodyW / 2 + 4}
-            y={-bottleBodyH + 8}
-            width={isAmber ? 3 : 4} height={bottleBodyH - 16}
-            fill={bottleHighlight} opacity={bottleHighlightOp} cornerRadius={2}
-          />
-
-          {/* Label */}
-          <Rect
-            x={-(isAmber ? 14 : 22)}
-            y={-bottleBodyH + bottleBodyH * (isAmber ? 0.22 : 0.28)}
-            width={isAmber ? 28 : 44} height={isAmber ? 28 : 38}
-            fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={0.5} cornerRadius={2}
-          />
-          <Text
-            x={-(isAmber ? 14 : 22)}
-            y={-bottleBodyH + bottleBodyH * (isAmber ? 0.22 : 0.28) + (isAmber ? 4 : 6)}
-            width={isAmber ? 28 : 44}
-            text={sampleName}
-            fontSize={isAmber ? 7 : 8} fill="#334155"
-            fontFamily="IBM Plex Sans" align="center" lineHeight={1.3}
-          />
-
-          {/* Neck (trapezoid shoulder) */}
-          <Line
-            points={[
-              -bottleBodyW / 2, -bottleBodyH,
-              -bottleNeckW / 2, -bottleBodyH - bottleNeckH,
-              bottleNeckW / 2, -bottleBodyH - bottleNeckH,
-              bottleBodyW / 2, -bottleBodyH,
-            ]}
-            closed fill={bottleGlass} stroke={bottleStroke} strokeWidth={1.2}
-          />
-
-          {/* Liquid in neck */}
-          <Rect
-            x={-bottleNeckW / 2 + 2}
-            y={-bottleBodyH - bottleNeckH + 3}
-            width={bottleNeckW - 4} height={bottleNeckH - 3}
-            fill={liquidColor} opacity={bottleNeckLiquidOp}
-          />
-
-          {/* Neck rim */}
-          <Rect
-            x={-bottleNeckW / 2 - 1}
-            y={-bottleBodyH - bottleNeckH - 2}
-            width={bottleNeckW + 2} height={4}
-            fill={isAmber ? '#A0734D' : '#E2E8F0'} stroke={bottleStroke} strokeWidth={0.8} cornerRadius={2}
-          />
-
-          {/* === Rubber dropper (amber tilting) === */}
-          {/* Glass dropper tube */}
-          <Rect
-            x={-1}
-            y={-bottleTotalH + 4}
-            width={2} height={bottleTopH + bottleNeckH - 2}
-            fill="#C8B89A" stroke="#A09070" strokeWidth={0.4}
-            opacity={isAmber ? 0.6 : 0}
-          />
-          {/* Rubber collar */}
-          <Rect
-            x={-bottleNeckW / 2 - 1}
-            y={-bottleBodyH - bottleNeckH - 5}
-            width={bottleNeckW + 2} height={6}
-            fill="#1A1A1A" cornerRadius={1}
-            opacity={isAmber ? 1 : 0}
-          />
-          {/* Rubber bulb body */}
-          <Rect
-            x={-7}
-            y={-bottleTotalH + 2}
-            width={14} height={bottleBulbH - 6}
-            fill="#2D2D2D" stroke="#1A1A1A" strokeWidth={0.6}
-            cornerRadius={[7, 7, 4, 4]}
-            opacity={isAmber ? 1 : 0}
-          />
-          {/* Bulb top */}
-          <Circle
-            x={0}
-            y={-bottleTotalH + 4}
-            radius={6}
-            fill="#333333"
-            opacity={isAmber ? 1 : 0}
-          />
-        </Group>
-
-        {/* Cap sitting on bench when bottle is tilting (clear style only) */}
-        <Rect
-          x={bottleStandX + bottleBodyW / 2 + 10}
-          y={benchY - 12}
-          width={bottleNeckW + 4} height={Math.max(1, bottleCapH)}
-          fill={bottleCapFill} stroke={bottleCapStrokeFill} strokeWidth={1}
-          cornerRadius={[3, 3, 0, 0]}
-          opacity={showBottle && tiltProgress > 0.01 && !isAmber ? 0.9 : 0}
-          listening={false}
-        />
-
-        {/* ── POUR STREAM: bottle → cylinder ──────────────────── */}
-        <PourAnimation
-          fromX={bottleSpoutX}
-          fromY={bottleSpoutY}
-          toX={cylX}
-          toY={cylSpoutY + 5}
-          isPouring={showBottle && bottlePourActive}
-          color={liquidColor}
-        />
-
-        {/* ── GRADUATED CYLINDER (in rotated group for tilt) ──── */}
-        <Group
-          x={cylAnimX} y={cylAnimY} rotation={cylTiltDeg}
-          listening={cylinderListening}
-          onPointerDown={() => setTimeout(() => onCylinderPress?.(), 0)}
-          onMouseEnter={(e) => { if (currentVolume > 0) setCursor(e, 'grab'); }}
-          onMouseLeave={(e) => setCursor(e, 'default')}
-        >
-          <GraduatedCylinder
-            x={0}
-            y={-(cylTubeH + 10)}
-            capacity={maxVolume}
-            currentVolume={currentVolume}
-            liquidColor={liquidColor}
-            isFlowing={isFilling}
-            animTime={animTime}
-            tubeWidth={cylTubeW}
-            tubeHeight={cylTubeH}
-            baseWidth={50}
-          />
-        </Group>
-
-        {/* ── POUR STREAM: cylinder → flask ───────────────────── */}
-        <PourAnimation
-          fromX={cylSpoutWorldX}
-          fromY={cylSpoutWorldY}
-          toX={flaskCenterX}
-          toY={flaskPourTargetY + 5}
-          isPouring={cylPourActive}
-          color={liquidColor}
-        />
-
-        {/* Labels */}
-        <Text
-          x={cylX - 50} y={cylY - 18}
-          text={`Probeta ${maxVolume} mL`}
-          fontSize={11} fill="#64748B"
-          fontFamily="IBM Plex Sans" width={100} align="center"
-          opacity={cylTiltProgress > 0.3 ? 0 : 1}
-        />
-        <Text
-          x={bottleStandX - 45} y={benchY + 2}
-          text={sampleName.replace('\n', ' ')}
-          fontSize={11} fill="#64748B"
-          fontFamily="IBM Plex Sans" width={90} align="center"
-          opacity={1}
-        />
       </Layer>
     </Stage>
   );

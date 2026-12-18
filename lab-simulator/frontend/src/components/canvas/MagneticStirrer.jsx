@@ -1,4 +1,5 @@
-import { Group, Rect, Line, Circle, Text } from 'react-konva';
+import { Group, Rect, Line, Circle, Text, Ellipse } from 'react-konva';
+import { MONO, housingFillV, panelFillV, steelFillV, contactShadow, vGradient } from './labTheme';
 
 /**
  * Magnetic stirrer plate with built-in interactive controls.
@@ -55,48 +56,54 @@ export default function MagneticStirrer({
 
   return (
     <Group>
-      {/* Shadow */}
-      <Rect
-        x={x - halfW + 4} y={y + totalH}
-        width={width - 8} height={6}
-        fill="#00000015" cornerRadius={3}
-      />
+      {/* Contact shadow on the bench */}
+      <Ellipse x={x} y={y + totalH + 1} {...contactShadow(halfW + 8)} />
 
-      {/* ── Main housing ─────────────────────────────────────────── */}
+      {/* ── Main housing (white enamelled steel) ──────────────────── */}
       <Rect
         x={x - halfW} y={y}
         width={width} height={totalH}
-        fill="#4B5563" stroke="#374151" strokeWidth={1.5}
-        cornerRadius={5}
+        {...housingFillV(y, y + totalH, '#E3E7EA')}
+        stroke="#8C959D" strokeWidth={0.8}
+        cornerRadius={[6, 6, 4, 4]}
       />
+      {/* Rubber feet */}
+      <Rect x={x - halfW + 8} y={y + totalH - 1} width={16} height={3} fill="#1C1F22" cornerRadius={1} />
+      <Rect x={x + halfW - 24} y={y + totalH - 1} width={16} height={3} fill="#1C1F22" cornerRadius={1} />
 
-      {/* ── Top ceramic surface ──────────────────────────────────── */}
+      {/* ── Top plate (brushed aluminium, slightly inset) ─────────── */}
       <Rect
-        x={x - halfW + 6} y={y + 3}
-        width={width - 12} height={topH - 5}
-        fill="#E5E7EB" stroke="#D1D5DB" strokeWidth={0.8}
+        x={x - halfW + 5} y={y + 2.5}
+        width={width - 10} height={topH - 5}
+        {...steelFillV(y + 2.5, y + topH - 2.5)}
+        stroke="#7D868E" strokeWidth={0.6}
         cornerRadius={3}
       />
-      {/* Ceramic highlight */}
-      <Rect
-        x={x - halfW + 10} y={y + 5}
-        width={width - 20} height={3}
-        fill="white" opacity={0.4} cornerRadius={2}
-      />
-      {/* Center circle markings */}
-      <Circle
-        x={x} y={y + topH / 2}
-        radius={28} stroke="#CBD5E1" strokeWidth={0.5} opacity={0.4}
-      />
-      <Circle
-        x={x} y={y + topH / 2}
-        radius={16} stroke="#CBD5E1" strokeWidth={0.4} opacity={0.3}
+      {/* Brushed texture */}
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Line
+          key={`brush-${i}`}
+          points={[x - halfW + 9, y + 6 + i * 3, x + halfW - 9, y + 6 + i * 3]}
+          stroke="white" strokeWidth={0.4} opacity={0.18} listening={false}
+        />
+      ))}
+      {/* Engraved centring rings */}
+      <Circle x={x} y={y + topH / 2} radius={28} scaleY={0.22} stroke="#5E676F" strokeWidth={1.4} opacity={0.35} listening={false} />
+      <Circle x={x} y={y + topH / 2} radius={16} scaleY={0.22} stroke="#5E676F" strokeWidth={1.4} opacity={0.3} listening={false} />
+
+      {/* ── Divider between top and panel ──────────────────────────── */}
+      <Line
+        points={[x - halfW + 2, y + topH, x + halfW - 2, y + topH]}
+        stroke="#7D868E" strokeWidth={0.8} opacity={0.8}
       />
 
-      {/* ── Divider line between top and panel ────────────────────── */}
-      <Line
-        points={[x - halfW + 3, y + topH, x + halfW - 3, y + topH]}
-        stroke="#374151" strokeWidth={1} opacity={0.6}
+      {/* Dark anodised control fascia */}
+      <Rect
+        x={x - halfW + 4} y={panelY + 2}
+        width={width - 8} height={panelH - 5}
+        {...panelFillV(panelY + 2, panelY + panelH - 3)}
+        cornerRadius={3}
+        listening={false}
       />
 
       {/* ── Front control panel ───────────────────────────────────── */}
@@ -104,22 +111,24 @@ export default function MagneticStirrer({
       {/* Brand label */}
       <Text
         x={x - halfW + 8} y={panelY + 6}
-        text="STIR" fontSize={7} fill="#9CA3AF"
-        fontFamily="IBM Plex Mono" fontStyle="bold" letterSpacing={1.5}
+        text="STIR" fontSize={7} fill="#C9D0D6"
+        fontFamily={MONO} fontStyle="bold" letterSpacing={1.5}
       />
       <Text
         x={x - halfW + 8} y={panelY + 16}
-        text="PLATE" fontSize={6} fill="#6B7280"
-        fontFamily="IBM Plex Mono" letterSpacing={1}
+        text="PLATE" fontSize={6} fill="#8A939B"
+        fontFamily={MONO} letterSpacing={1}
       />
 
       {/* ── Power button (circular, clickable) ────────────────────── */}
       <Circle
         x={pwrX} y={pwrY}
         radius={10}
-        fill={isOn ? '#166534' : '#374151'}
-        stroke={isOn ? '#22C55E' : '#6B7280'}
-        strokeWidth={1.5}
+        {...vGradient(-10, 10, isOn
+          ? [0, '#3C5446', 0.5, '#1F3528', 1, '#14231A']
+          : [0, '#5A626B', 0.5, '#353B42', 1, '#22272C'])}
+        stroke={isOn ? '#3DDC84' : '#14181C'}
+        strokeWidth={1.2}
         onClick={() => {
           if ((stirBarInFlask || isOn) && onToggle) setTimeout(onToggle, 0);
         }}
@@ -151,8 +160,8 @@ export default function MagneticStirrer({
       <Circle
         x={btnMinusX} y={btnY}
         radius={9}
-        fill={isOn ? '#374151' : '#2D3748'}
-        stroke="#6B7280" strokeWidth={1}
+        {...vGradient(-9, 9, [0, '#646C75', 0.45, '#3A4047', 1, '#23282D'])}
+        stroke="#14181C" strokeWidth={1}
         onClick={() => { if (isOn && onSpeedDown) setTimeout(onSpeedDown, 0); }}
         onTap={() => { if (isOn && onSpeedDown) setTimeout(onSpeedDown, 0); }}
         onMouseEnter={(e) => { if (isOn) setCursor(e, 'pointer'); }}
@@ -168,15 +177,16 @@ export default function MagneticStirrer({
       <Rect
         x={dispX - 8} y={dispY}
         width={28} height={20}
-        fill="#111827" stroke="#374151" strokeWidth={0.8}
+        fill="#0A0F0C" stroke="#14181C" strokeWidth={1}
         cornerRadius={2}
       />
       <Text
         x={dispX - 8} y={dispY + 3}
         width={28} align="center"
         text={isOn ? String(speed) : '-'}
-        fontSize={13} fill={isOn ? '#4ADE80' : '#374151'}
-        fontFamily="IBM Plex Mono" fontStyle="bold"
+        fontSize={13} fill={isOn ? '#5CF29A' : '#1E2A22'}
+        fontFamily={MONO} fontStyle="bold"
+        shadowColor="#3DDC84" shadowBlur={isOn ? 6 : 0} shadowOpacity={0.7}
         listening={false}
       />
 
@@ -184,8 +194,8 @@ export default function MagneticStirrer({
       <Circle
         x={btnPlusX} y={btnY}
         radius={9}
-        fill={isOn ? '#374151' : '#2D3748'}
-        stroke="#6B7280" strokeWidth={1}
+        {...vGradient(-9, 9, [0, '#646C75', 0.45, '#3A4047', 1, '#23282D'])}
+        stroke="#14181C" strokeWidth={1}
         onClick={() => { if (isOn && onSpeedUp) setTimeout(onSpeedUp, 0); }}
         onTap={() => { if (isOn && onSpeedUp) setTimeout(onSpeedUp, 0); }}
         onMouseEnter={(e) => { if (isOn) setCursor(e, 'pointer'); }}

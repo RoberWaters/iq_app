@@ -9,6 +9,8 @@ import MagneticStirrer from './MagneticStirrer';
 import StirBar from './StirBar';
 import StirringEffect from './StirringEffect';
 import IndicatorDiffusion from './IndicatorDiffusion';
+import LabEnvironment from './LabEnvironment';
+import { PALETTE } from './labTheme';
 
 const SNAP_DISTANCE = 160;
 
@@ -96,8 +98,10 @@ export default function AssemblyBench({
   const benchY = height - 20;
 
   // Layout positions — instruments sit on the bench surface
-  const leftX = 120;
-  const rightX = 400;
+  // Designed for a 500 px canvas; a wider canvas centres the set-up.
+  const contentOffsetX = Math.max(0, (width - 500) / 2);
+  const leftX = 120 + contentOffsetX;
+  const rightX = 400 + contentOffsetX;
   const neckHeight = 40;
   const bodyHeight = 120;
   const bodyWidth = 140;
@@ -111,7 +115,6 @@ export default function AssemblyBench({
   const STIRRER_TOTAL_H = 56; // topH(24) + panelH(32)
   const step4StirrerY = height - 20 - STIRRER_TOTAL_H;
   const step4ErlenmeyerY = step4StirrerY - 2 - bodyHeight - neckHeight;
-  const step4FlaskBottomY = step4ErlenmeyerY + neckHeight + bodyHeight;
 
   // Stir bar rest position (on stirrer ceramic, left of flask)
   const stirBarRestX = width / 2 - 105;
@@ -157,7 +160,7 @@ export default function AssemblyBench({
   const cylCenterY = largeCylY + 140;
 
   // Buffer cylinder (10 mL probeta): tubeHeight=160 + baseHeight=10 = 170
-  const smallCylX = 105;
+  const smallCylX = 105 + contentOffsetX;
   const smallCylY = benchY - 170;
   const beakerCenterX = smallCylX;
   const beakerCenterY = smallCylY + 80;
@@ -192,15 +195,14 @@ export default function AssemblyBench({
   const smallSpoutY  = smallBaseY - SMALL_TUBE_H * Math.cos(smallTiltR);
 
   const isStirring = stirrerOn && stirBarInFlask;
+  // Streams land on the liquid surface inside the flask (120 px body, 40 px neck).
+  const erlenSurfaceY = erlenmeyerY + 158 - Math.max(0.015, erlenmeyerFill) * 120;
 
   return (
     <Stage width={width} height={height}>
       <Layer>
-        {/* Bench surface */}
-        <Rect
-          x={0} y={benchY} width={width} height={20}
-          fill="#E2E8F0" cornerRadius={[4, 4, 0, 0]}
-        />
+        {/* Lab wall + epoxy bench (always the first child) */}
+        <LabEnvironment width={width} height={height} benchY={benchY} frontDepth={14} edgeH={6} />
 
         {/* ===== STEPS 1-2: Cylinder + Erlenmeyer ===== */}
         {(currentStep === 1 || currentStep === 2) && (
@@ -208,8 +210,9 @@ export default function AssemblyBench({
             {/* Erlenmeyer glow when item is near — always rendered for stable indices */}
             <Circle
               x={rightX} y={erlenmeyerY + 80}
-              radius={85} fill="#3B82F6"
-              opacity={nearTarget && currentStep === 2 ? 0.1 : 0}
+              radius={85} fill="rgba(31, 95, 173, 0.10)"
+              stroke="rgba(31, 95, 173, 0.55)" strokeWidth={1.2} dash={[5, 4]}
+              opacity={nearTarget && currentStep === 2 ? 1 : 0}
             />
 
             {/* Erlenmeyer (target — always visible) */}
@@ -218,8 +221,8 @@ export default function AssemblyBench({
               liquidColor={erlenmeyerColor} fillLevel={erlenmeyerFill}
             />
             <Text
-              x={rightX - 45} y={benchY - 25}
-              text="Erlenmeyer" fontSize={11} fill="#64748B"
+              x={rightX - 45} y={benchY + 2}
+              text="Erlenmeyer" fontSize={10.5} fill={PALETTE.labelOnBench}
               fontFamily="IBM Plex Sans" width={90} align="center"
             />
 
@@ -234,8 +237,8 @@ export default function AssemblyBench({
                 currentVolume={cylinderVolume}
               />
               <Text
-                x={leftX - 30} y={benchY + 8}
-                text="Probeta" fontSize={11} fill="#64748B"
+                x={leftX - 30} y={benchY + 2}
+                text="Probeta" fontSize={10.5} fill={PALETTE.labelOnBench}
                 fontFamily="IBM Plex Sans" width={60} align="center"
               />
             </Group>
@@ -253,6 +256,7 @@ export default function AssemblyBench({
                 capacity={maxCylinderVolume}
                 currentVolume={cylinderVolume}
                 showGraduations={true}
+                tiltDeg={largeTiltAng}
               />
             </Group>
 
@@ -260,7 +264,7 @@ export default function AssemblyBench({
             <Text
               x={leftX + 40} y={erlenmeyerY - 20}
               text="Arrastra la probeta al Erlenmeyer →"
-              fontSize={12} fill="#3B82F6"
+              fontSize={12} fill="#1F5FAD"
               opacity={0}
               fontFamily="IBM Plex Sans" width={180}
             />
@@ -268,7 +272,7 @@ export default function AssemblyBench({
             {/* Pour stream from tilted spout — starts once tilt is past 60 % */}
             <PourAnimation
               fromX={largeSpoutX} fromY={largeSpoutY}
-              toX={rightX} toY={erlenmeyerY + 5}
+              toX={rightX + 8} toY={erlenSurfaceY}
               isPouring={tiltProgress > 0.55 && isAnimating && currentStep === 2}
               color="#C0D0DA"
             />
@@ -281,8 +285,9 @@ export default function AssemblyBench({
             {/* Erlenmeyer glow — always rendered for stable indices */}
             <Circle
               x={rightX} y={erlenmeyerY + 80}
-              radius={85} fill="#3B82F6"
-              opacity={nearTarget ? 0.1 : 0}
+              radius={85} fill="rgba(31, 95, 173, 0.10)"
+              stroke="rgba(31, 95, 173, 0.55)" strokeWidth={1.2} dash={[5, 4]}
+              opacity={nearTarget ? 1 : 0}
             />
 
             {/* Erlenmeyer (target) */}
@@ -291,8 +296,8 @@ export default function AssemblyBench({
               liquidColor={erlenmeyerColor} fillLevel={erlenmeyerFill}
             />
             <Text
-              x={rightX - 45} y={benchY - 25}
-              text="Erlenmeyer" fontSize={11} fill="#64748B"
+              x={rightX - 45} y={benchY + 2}
+              text="Erlenmeyer" fontSize={10.5} fill={PALETTE.labelOnBench}
               fontFamily="IBM Plex Sans" width={90} align="center"
             />
 
@@ -312,8 +317,8 @@ export default function AssemblyBench({
                 tubeWidth={20} tubeHeight={160} baseWidth={32}
               />
               <Text
-                x={smallCylX - 40} y={benchY - 25}
-                text="Tampón pH 10" fontSize={10} fill="#64748B"
+                x={smallCylX - 40} y={benchY + 2}
+                text="Tampón pH 10" fontSize={10} fill={PALETTE.labelOnBench}
                 fontFamily="IBM Plex Sans" width={80} align="center"
               />
             </Group>
@@ -332,6 +337,7 @@ export default function AssemblyBench({
                 currentVolume={Math.min(bufferBeakerVolume, 10)}
                 tubeWidth={20} tubeHeight={160} baseWidth={32}
                 showGraduations={true}
+                tiltDeg={smallTiltAng}
               />
             </Group>
 
@@ -339,7 +345,7 @@ export default function AssemblyBench({
             <Text
               x={leftX + 40} y={erlenmeyerY - 20}
               text="Arrastra la probeta al Erlenmeyer →"
-              fontSize={12} fill="#3B82F6"
+              fontSize={12} fill="#1F5FAD"
               opacity={!isAnimating ? 0.8 : 0}
               fontFamily="IBM Plex Sans" width={200}
             />
@@ -347,7 +353,7 @@ export default function AssemblyBench({
             {/* Pour stream from tilted spout — starts once tilt is past 60 % */}
             <PourAnimation
               fromX={smallSpoutX} fromY={smallSpoutY}
-              toX={rightX} toY={erlenmeyerY + 5}
+              toX={rightX + 8} toY={erlenSurfaceY}
               isPouring={tiltProgress > 0.55 && isAnimating}
               color="#C0D0DA"
             />
@@ -430,22 +436,23 @@ export default function AssemblyBench({
               onMouseLeave={(e) => setCursor(e, 'default')}
             />
             <Text
-              x={width / 2 - 30} y={step4ErlenmeyerY - 45}
-              text={dropperLabel} fontSize={11} fill="#64748B"
-              fontFamily="IBM Plex Sans" width={60} align="center"
+              x={width / 2 + 16} y={step4ErlenmeyerY - 80}
+              text={dropperLabel} fontSize={10.5} fill={PALETTE.labelOnWall}
+              fontFamily="IBM Plex Sans" width={70} align="left"
             />
 
             {/* Hint text — always rendered */}
             <Text
               x={width / 2 - 110} y={step4ErlenmeyerY - 130}
               text="Haz clic en el frasco para agregar gotas ↓"
-              fontSize={12} fill="#3B82F6" opacity={isAnimating ? 0 : 0.8}
+              fontSize={12} fill="#1F5FAD" opacity={isAnimating ? 0 : 0.8}
               fontFamily="IBM Plex Sans" width={220} align="center"
             />
 
             {/* Drop animation — from bottle tip down to flask mouth */}
             <DropAnimation
-              x={width / 2} startY={step4ErlenmeyerY - 50} endY={step4ErlenmeyerY + 5}
+              x={width / 2} startY={step4ErlenmeyerY - 50}
+              endY={step4ErlenmeyerY + 158 - Math.max(0.015, erlenmeyerFill) * 120}
               isDropping={isAnimating} color={dropColor}
             />
           </>
@@ -454,13 +461,14 @@ export default function AssemblyBench({
         {/* ===== SUMMARY (step > 4) ===== */}
         {currentStep > 4 && (
           <>
+            {/* Summary: the flask stands on the bench (no stirrer here) */}
             <Erlenmeyer
-              x={width / 2} y={step4ErlenmeyerY}
+              x={width / 2} y={erlenmeyerY}
               liquidColor={erlenmeyerColor} fillLevel={erlenmeyerFill}
             />
             <Text
-              x={width / 2 - 60} y={step4FlaskBottomY + 10}
-              text="Listo para titular" fontSize={12} fill="#16A34A"
+              x={width / 2 - 60} y={benchY + 2}
+              text="Listo para titular" fontSize={12} fill="#7FD3A0"
               fontFamily="IBM Plex Sans" fontStyle="bold"
               width={120} align="center"
             />

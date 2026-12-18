@@ -34,10 +34,12 @@ function StandItem({ item, selected, onAdd }) {
       layout
     >
       <span className="stand-item-icon">
-        <LabIcon name={iconName} size={32} />
+        <LabIcon name={iconName} size={36} />
       </span>
       <span className="stand-item-name">{item.name}</span>
-      {selected && <span className="stand-item-check">{'✓'}</span>}
+      {/* Neutral "on the bench" tag: a green ✓ read as "correct choice",
+          even on distractors. */}
+      {selected && <span className="stand-item-check">En la mesa</span>}
     </motion.div>
   );
 }

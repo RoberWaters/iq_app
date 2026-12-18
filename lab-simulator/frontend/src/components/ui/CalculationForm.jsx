@@ -81,10 +81,10 @@ export default function CalculationForm({ variables, onSubmit, onAutoCalculate, 
 
       <div style={{
         padding: '14px',
-        background: '#F0F7FF',
+        background: '#EEF2F7',
         borderRadius: 'var(--radius-md)',
         marginBottom: '16px',
-        border: '1px solid #BFDBFE',
+        border: '1px solid #C3D1E0',
       }}>
         <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px', fontWeight: 500 }}>
           Tu resultado calculado:
@@ -134,8 +134,8 @@ export default function CalculationForm({ variables, onSubmit, onAutoCalculate, 
           marginTop: '16px',
           padding: '16px',
           borderRadius: 'var(--radius-md)',
-          background: result.is_within_tolerance ? '#F0FDF4' : '#FEF2F2',
-          border: `1px solid ${result.is_within_tolerance ? '#BBF7D0' : '#FECACA'}`,
+          background: result.is_within_tolerance ? '#EEF5F0' : '#F8EEED',
+          border: `1px solid ${result.is_within_tolerance ? '#C3DCCB' : '#E5C4C0'}`,
         }}>
           <div style={{ fontWeight: 600, marginBottom: '8px', color: result.is_within_tolerance ? 'var(--color-success)' : 'var(--color-error)' }}>
             {result.is_within_tolerance ? 'Correcto' : 'Incorrecto'}
@@ -150,7 +150,7 @@ export default function CalculationForm({ variables, onSubmit, onAutoCalculate, 
               fontWeight: 500,
             }}>
               Los valores ingresados en {result.input_mismatch.join(', ')} no coinciden con los
-              que usaste en la práctica (la lectura de bureta y la masa que registraste).
+              que usaste en la práctica (la lectura de bureta y la cantidad de muestra que registraste).
               Aunque la fórmula esté bien aplicada, el resultado es incorrecto.
             </div>
           )}

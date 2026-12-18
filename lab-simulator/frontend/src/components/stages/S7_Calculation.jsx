@@ -4,7 +4,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import useSimulatorStore from '../../store/useSimulatorStore';
 import * as api from '../../api/client';
-import { calculatePractice2, calculatePractice3, calculatePractice4, calculatePractice5, calculatePractice6 } from '../../utils/chemistryCalculations';
+import { calculatePractice2, calculatePractice3, calculatePractice4, calculatePractice5, calculatePractice6, calculatePractice7 } from '../../utils/chemistryCalculations';
 import CalculationForm from '../ui/CalculationForm';
 import Button from '../common/Button';
 import '../../styles/stages.css';
@@ -15,6 +15,7 @@ const formulaMap = {
   4: calculatePractice4,
   5: calculatePractice5,
   6: calculatePractice6,
+  7: calculatePractice7,
 };
 
 function LatexFormula({ latex }) {
@@ -23,16 +24,28 @@ function LatexFormula({ latex }) {
     <div
       style={{
         padding: '16px',
-        background: '#F0F7FF',
+        background: '#EEF2F7',
         borderRadius: 'var(--radius-md)',
         textAlign: 'center',
         marginBottom: '20px',
-        border: '1px solid #BFDBFE',
+        border: '1px solid #C3D1E0',
         overflowX: 'auto',
       }}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
+}
+
+// Classification colours come from the practice data and are often light
+// (e.g. #4CAF50); darken them for the heading text so it keeps AA contrast
+// on its tinted panel. Display only.
+function inkOf(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const k = 0.42;
+  const ch = (v) => Math.round(v * (1 - k)).toString(16).padStart(2, '0');
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
 
 export default function S7_Calculation() {
@@ -112,7 +125,7 @@ export default function S7_Calculation() {
               background: interpretation.color + '15',
               border: `1px solid ${interpretation.color}40`,
             }}>
-              <div style={{ fontWeight: 600, color: interpretation.color, marginBottom: '4px' }}>
+              <div style={{ fontWeight: 600, color: inkOf(interpretation.color), marginBottom: '4px' }}>
                 {interpretation.label}
               </div>
               <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
@@ -124,7 +137,7 @@ export default function S7_Calculation() {
           {result && (
             <div style={{ marginTop: '16px' }}>
               <Button onClick={handleNext} style={{ width: '100%' }}>
-                Continuar a la evaluación
+                Continuar al análisis de la curva
               </Button>
             </div>
           )}

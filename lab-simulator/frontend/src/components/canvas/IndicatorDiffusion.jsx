@@ -86,9 +86,13 @@ export default function IndicatorDiffusion({
   const opaBreathe3 = 0.45 + Math.sin(t * 0.6 + 1) * 0.1;
 
   // Base plume positions
-  const plumeTopY = liquidSurfaceY + liquidDepth * 0.08;
-  const plumeMidY = liquidSurfaceY + liquidDepth * 0.32;
-  const plumeBottomY = liquidSurfaceY + liquidDepth * 0.55;
+  // The dye enters where the drop hits the SURFACE and then sinks and
+  // spreads: plumes start just under the surface and descend over ~2 s.
+  const sink = Math.min(1, 0.18 + t / 2.2);
+  const plumeTopY = liquidSurfaceY + liquidDepth * 0.08 * Math.max(0.6, sink);
+  const plumeMidY = liquidSurfaceY + liquidDepth * 0.32 * sink;
+  const plumeBottomY = liquidSurfaceY + liquidDepth * 0.55 * sink;
+  const spread = 0.55 + 0.45 * sink;
 
   // Animated positions
   const p1x = x + drift1X;
@@ -99,9 +103,9 @@ export default function IndicatorDiffusion({
   const p3y = plumeBottomY + drift3Y;
 
   // Width constraints at each depth (using animated Y)
-  const w1 = getHalfWidthAtY(p1y) * 0.3 * pulse1;
-  const w2 = getHalfWidthAtY(p2y) * 0.45 * pulse2;
-  const w3 = getHalfWidthAtY(p3y) * 0.35 * pulse3;
+  const w1 = getHalfWidthAtY(p1y) * 0.3 * pulse1 * spread;
+  const w2 = getHalfWidthAtY(p2y) * 0.45 * pulse2 * spread;
+  const w3 = getHalfWidthAtY(p3y) * 0.35 * pulse3 * spread;
 
   // Streak control points drift independently for organic tendrils
   const streakMidX = x + Math.sin(t * 0.55 + 1) * 4;

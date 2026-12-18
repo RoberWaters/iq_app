@@ -172,21 +172,22 @@ export default function S1_PracticeSelect() {
 
       <div className="practice-grid">
         {practices.map((practice) => {
-          const categoryColor = CATEGORY_COLORS[practice.category] || '#64748B';
+          const categoryColor = CATEGORY_COLORS[practice.category] || '#5B6672';
           const difficulty = DIFFICULTY_LABELS[practice.difficulty]
-            || { label: practice.difficulty, color: '#64748B' };
+            || { label: practice.difficulty, color: '#5B6672' };
 
           return (
             <motion.div
               key={practice.id}
-              whileHover={practice.implemented ? { y: -4, boxShadow: '0 8px 25px rgba(0,0,0,0.1)' } : {}}
+              whileHover={practice.implemented ? { y: -2, boxShadow: '0 1px 2px rgba(20,26,32,0.06), 0 10px 22px -8px rgba(20,26,32,0.22)' } : {}}
               style={{
                 background: 'var(--color-surface)',
                 borderRadius: 'var(--radius-lg)',
-                padding: '24px',
+                padding: '22px 22px 20px',
                 border: '1px solid var(--color-border)',
+                borderTop: `2px solid ${practice.implemented ? categoryColor : 'var(--color-border)'}`,
                 boxShadow: 'var(--shadow-sm)',
-                opacity: practice.implemented ? 1 : 0.6,
+                opacity: practice.implemented ? 1 : 0.62,
                 cursor: practice.implemented ? 'pointer' : 'default',
                 display: 'flex',
                 flexDirection: 'column',
@@ -200,10 +201,12 @@ export default function S1_PracticeSelect() {
                   position: 'absolute',
                   top: '12px',
                   right: '12px',
-                  background: '#E2E8F0',
-                  color: '#64748B',
-                  padding: '2px 10px',
-                  borderRadius: '12px',
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  color: '#5B6672',
+                  padding: '1px 8px',
+                  borderRadius: '3px',
+                  letterSpacing: '0.04em',
                   fontSize: '0.75rem',
                   fontWeight: 600,
                 }}
@@ -216,14 +219,17 @@ export default function S1_PracticeSelect() {
                 <div style={{
                   width: '40px',
                   height: '40px',
-                  borderRadius: '10px',
-                  background: `${categoryColor}15`,
+                  borderRadius: '4px',
+                  background: 'linear-gradient(180deg, #2E353C 0%, #1E2328 100%)',
+                  border: '1px solid #12161A',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '1.2rem',
-                  fontWeight: 700,
-                  color: categoryColor,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '1.05rem',
+                  fontWeight: 600,
+                  color: '#E6EBF0',
                 }}
                 >
                   {practice.number}
@@ -234,8 +240,9 @@ export default function S1_PracticeSelect() {
                     <span style={{
                       fontSize: '0.7rem',
                       padding: '2px 8px',
-                      borderRadius: '10px',
-                      background: `${categoryColor}15`,
+                      borderRadius: '3px',
+                      background: `${categoryColor}12`,
+                      border: `1px solid ${categoryColor}40`,
                       color: categoryColor,
                       fontWeight: 500,
                     }}
@@ -245,8 +252,9 @@ export default function S1_PracticeSelect() {
                     <span style={{
                       fontSize: '0.7rem',
                       padding: '2px 8px',
-                      borderRadius: '10px',
-                      background: `${difficulty.color}15`,
+                      borderRadius: '3px',
+                      background: `${difficulty.color}12`,
+                      border: `1px solid ${difficulty.color}40`,
                       color: difficulty.color,
                       fontWeight: 500,
                     }}

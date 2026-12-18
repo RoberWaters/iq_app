@@ -1,4 +1,8 @@
-import { Group, Rect, Line, Text, Circle } from 'react-konva';
+import { Group, Rect, Line, Text, Circle, Ellipse } from 'react-konva';
+import {
+  PALETTE, MONO, glassBodyFill, glassStroke, liquidBodyFill, shade,
+  steelFillH, steelFillV, ironFillV, hGradient, contactShadow,
+} from './labTheme';
 
 export default function Burette({
   x, y, volumeAdded, maxVolume = 50, liquidColor = '#C8D8E8',
@@ -56,8 +60,9 @@ export default function Burette({
       <Line
         key={`grad-${i}`}
         points={[tubeLeftInner, yPos, tubeLeftInner + lineLen, yPos]}
-        stroke="#5A6F82"
-        strokeWidth={isMajor ? 1 : 0.5}
+        stroke={PALETTE.engrave}
+        strokeWidth={isMajor ? 1 : 0.55}
+        listening={false}
       />
     );
 
@@ -69,139 +74,158 @@ export default function Burette({
           y={yPos - 4}
           text={String(i)}
           fontSize={7}
-          fill="#475569"
-          fontFamily="IBM Plex Mono"
+          fill={PALETTE.engraveText}
+          fontFamily={MONO}
+          fontStyle="500"
+          listening={false}
         />
       );
     }
   }
 
+  const tubeL = x - tubeWidth / 2;
+  const tubeR = x + tubeWidth / 2;
+  const stopY = y + tubeHeight + 20; // stopcock axis (unchanged geometry)
+  const accent = '#1F5FAD';
+
   return (
     <Group>
-      {/* Stand rod — runs down to the bench and stands on a heavy base plate */}
-      <Rect x={rodX} y={y} width={4} height={baseY - y} fill="#94A3B8" cornerRadius={2} />
-      <Rect x={rodX - 30} y={baseY - 6} width={64} height={7} fill="#7C8B9E" cornerRadius={2} />
-      <Rect x={rodX - 30} y={baseY - 6} width={64} height={2} fill="#CBD5E1" opacity={0.6} cornerRadius={1} />
+      {/* ── Support stand ─────────────────────────────────────────── */}
+      {/* Cast-iron base with contact shadow and levelling feet */}
+      <Ellipse x={rodX + 2} y={baseY + 1} {...contactShadow(40)} />
+      <Line
+        points={[
+          rodX - 32, baseY + 1, rodX - 28, baseY - 8, rodX + 32, baseY - 8, rodX + 36, baseY + 1,
+        ]}
+        closed
+        {...ironFillV(baseY - 8, baseY + 1)}
+        stroke="#1E2227"
+        strokeWidth={0.8}
+        listening={false}
+      />
+      <Line points={[rodX - 28, baseY - 7.5, rodX + 32, baseY - 7.5]} stroke={PALETTE.ironHi} strokeWidth={1} opacity={0.9} />
+      <Rect x={rodX - 4} y={baseY - 12} width={12} height={5} cornerRadius={1.5} {...steelFillH(rodX - 4, rodX + 8)} />
+      {/* Stainless rod */}
+      <Rect x={rodX} y={y} width={4.5} height={baseY - y - 10} cornerRadius={2} {...steelFillH(rodX, rodX + 4.5)} />
+      <Circle x={rodX + 2.25} y={y + 1} radius={2.3} {...steelFillH(rodX, rodX + 4.5)} />
 
-      {/* Clamp arm (rod → burette) with a boss head on the rod */}
-      <Rect x={rodX + 2} y={y + 40} width={x - rodX - 2} height={6} fill="#94A3B8" cornerRadius={2} />
-      <Rect x={rodX - 3} y={y + 36} width={10} height={14} fill="#7C8B9E" cornerRadius={2} />
-      <Rect x={x - tubeWidth / 2 - 4} y={y + 36} width={tubeWidth + 8} height={14} fillEnabled={false} stroke="#7C8B9E" strokeWidth={2} cornerRadius={3} />
+      {/* Boss head (cast) + thumb screw */}
+      <Rect x={rodX - 4} y={y + 34} width={12.5} height={18} cornerRadius={2} {...ironFillV(y + 34, y + 52)} stroke="#1E2227" strokeWidth={0.6} />
+      <Rect x={rodX - 12} y={y + 40} width={8} height={4} cornerRadius={1} {...steelFillV(y + 40, y + 44)} />
+      <Circle x={rodX - 13} y={y + 42} radius={3.6} {...ironFillV(y + 38, y + 46)} stroke="#1E2227" strokeWidth={0.5} />
+      {/* Clamp arm */}
+      <Rect x={rodX + 8} y={y + 40} width={Math.max(0, tubeL - rodX - 12)} height={5} cornerRadius={1.5} {...steelFillV(y + 40, y + 45)} />
+      {/* Burette clamp jaws with rubber pads */}
+      <Rect x={tubeL - 6} y={y + 35} width={6} height={15} cornerRadius={1.5} {...ironFillV(y + 35, y + 50)} />
+      <Rect x={tubeR} y={y + 35} width={6} height={15} cornerRadius={1.5} {...ironFillV(y + 35, y + 50)} />
+      <Rect x={tubeL - 1.5} y={y + 36} width={2} height={13} fill="#2A2018" opacity={0.9} />
+      <Rect x={tubeR - 0.5} y={y + 36} width={2} height={13} fill="#2A2018" opacity={0.9} />
 
-      {/* Tube body (empty glass) */}
+      {/* ── Glass tube ─────────────────────────────────────────────── */}
       <Rect
-        x={x - tubeWidth / 2}
+        x={tubeL}
         y={tubeTop - 5}
         width={tubeWidth}
         height={tubeHeight + 10}
-        fill="#E8F4FD"
-        stroke="#94A3B8"
-        strokeWidth={1}
-        cornerRadius={[4, 4, 0, 0]}
+        cornerRadius={[2, 2, 0, 0]}
+        {...glassBodyFill(tubeL, tubeR)}
       />
+      {/* Schellbach stripe on the back wall (white band, blue centre line):
+          makes the meniscus read as a sharp "arrow" like on a real burette */}
+      <Rect x={x + 2} y={tubeTop - 2} width={7} height={tubeHeight + 4} fill="white" opacity={0.55} listening={false} />
+      <Rect x={x + 4.8} y={tubeTop - 2} width={1.5} height={tubeHeight + 4} fill="#2C5FA8" opacity={0.55} listening={false} />
 
       {/* Liquid with concave meniscus */}
       <Line
         points={liquidPts}
         closed
-        fill={liquidColor}
-        opacity={hasLiquid ? 0.7 : 0}
+        {...liquidBodyFill(liquidColor, liquidLeftX, liquidRightX, 0.78)}
+        opacity={hasLiquid ? 1 : 0}
+        listening={false}
       />
-
-      {/* Meniscus edge line (visible surface boundary) */}
       <Line
         points={meniscusPts}
-        stroke="#8FA8B8"
+        stroke={shade(liquidColor, -0.5, 0.95)}
+        strokeWidth={1.3}
+        opacity={hasLiquid ? 0.85 : 0}
+        lineCap="round"
+        listening={false}
+      />
+      <Line
+        points={meniscusPts}
+        y={1.6}
+        stroke="white"
         strokeWidth={0.8}
         opacity={hasLiquid ? 0.6 : 0}
         lineCap="round"
+        listening={false}
       />
 
-      {/* Refraction highlight inside liquid (left) */}
-      <Rect
-        x={liquidLeftX + 1}
-        y={liquidTopY + meniscusDepth + 2}
-        width={3}
-        height={Math.max(0, liquidHeight - meniscusDepth - 4)}
-        fill="white"
-        opacity={hasLiquid ? 0.2 : 0}
-        cornerRadius={1}
-      />
+      {/* Graduations (engraved, left) */}
+      {graduations}
 
-      {/* Glass highlight (empty portion — left) */}
-      <Rect
-        x={x - tubeWidth / 2 + 3}
-        y={tubeTop}
-        width={2}
-        height={Math.max(0, tubeHeight - liquidHeight - 5)}
-        fill="white"
-        opacity={0.35}
-        cornerRadius={1}
-      />
+      {/* Wall thickness + outline + speculars */}
+      <Rect x={tubeL + 1.8} y={tubeTop - 4} width={tubeWidth - 3.6} height={tubeHeight + 8}
+        stroke="rgba(255,255,255,0.5)" strokeWidth={0.8} listening={false} />
+      <Rect x={tubeL} y={tubeTop - 5} width={tubeWidth} height={tubeHeight + 10}
+        cornerRadius={[2, 2, 0, 0]} {...glassStroke} listening={false} />
+      <Rect x={tubeL + 3} y={tubeTop} width={2.4} height={tubeHeight} fill="white" opacity={0.5} cornerRadius={1.2} listening={false} />
+      <Rect x={tubeR - 4} y={tubeTop + 4} width={1.2} height={tubeHeight - 8} fill="white" opacity={0.28} listening={false} />
+      {/* Fire-polished lip */}
+      <Rect x={tubeL - 1.5} y={tubeTop - 8} width={tubeWidth + 3} height={4} cornerRadius={2}
+        {...hGradient(tubeL - 1.5, tubeR + 1.5, [0, 'rgba(120,150,168,0.9)', 0.3, 'rgba(240,246,250,0.95)', 1, 'rgba(120,150,168,0.9)'])}
+        stroke={PALETTE.glassEdge} strokeWidth={0.7} listening={false} />
 
-      {/* Level marker dashed line */}
+      {/* Level marker + reading (functional overlay) */}
       <Line
-        points={[
-          x - tubeWidth / 2 - 6, liquidTopY,
-          x + tubeWidth / 2 + 6, liquidTopY,
-        ]}
-        stroke="#2563EB"
+        points={[tubeL - 6, liquidTopY, tubeR + 6, liquidTopY]}
+        stroke={accent}
         strokeWidth={1}
         dash={[3, 2]}
         opacity={hasLiquid ? 0.8 : 0}
+        listening={false}
       />
-
-      {/* Current reading label */}
       <Text
-        x={x - tubeWidth / 2 - 38}
+        x={tubeL - 38}
         y={liquidTopY - 5}
         text={volumeAdded.toFixed(1)}
         fontSize={9}
-        fill="#2563EB"
-        fontFamily="IBM Plex Mono"
+        fill={accent}
+        fontFamily={MONO}
         fontStyle="bold"
-        opacity={hasLiquid ? 0.9 : 0}
+        opacity={hasLiquid ? 0.95 : 0}
+        listening={false}
       />
 
-      {/* Graduations */}
-      {graduations}
-
-      {/* Stopcock body */}
+      {/* ── PTFE stopcock and tip ──────────────────────────────────── */}
+      {/* Glass funnel from tube to barrel */}
       <Line
-        points={[x - 8, y + tubeHeight + 20, x + 8, y + tubeHeight + 20, x, y + tubeHeight + 30]}
-        fill="#64748B"
+        points={[tubeL, stopY - 15, tubeR, stopY - 15, x + 5, stopY - 3, x - 5, stopY - 3]}
         closed
+        {...glassBodyFill(tubeL, tubeR)}
+        {...glassStroke}
+        listening={false}
       />
-
-      {/* Stopcock handle */}
-      <Rect
-        x={x + 8}
-        y={y + tubeHeight + 18}
-        width={14}
-        height={5}
-        fill="#94A3B8"
-        cornerRadius={2}
+      {/* Barrel (glass) */}
+      <Rect x={x - 9} y={stopY - 4} width={18} height={9} cornerRadius={4}
+        {...glassBodyFill(x - 9, x + 9)} {...glassStroke} listening={false} />
+      {/* PTFE key + handle */}
+      <Rect x={x - 6} y={stopY - 2.5} width={12} height={6} cornerRadius={3}
+        {...steelFillV(stopY - 2.5, stopY + 3.5)} opacity={0.9} listening={false} />
+      <Rect x={x + 8} y={stopY - 3} width={16} height={7} cornerRadius={2}
+        fill="#E8EEF3" stroke="#8FA0AE" strokeWidth={0.8} listening={false} />
+      <Rect x={x + 19} y={stopY - 5} width={4} height={11} cornerRadius={1.5}
+        fill="#D7E0E7" stroke="#8FA0AE" strokeWidth={0.8} listening={false} />
+      {/* Tapered glass tip */}
+      <Line
+        points={[x - 2.6, stopY + 5, x + 2.6, stopY + 5, x + 1.2, y + tubeHeight + 36, x - 1.2, y + tubeHeight + 36]}
+        closed
+        {...glassBodyFill(x - 2.6, x + 2.6)}
+        stroke={PALETTE.glassEdge}
+        strokeWidth={0.8}
+        listening={false}
       />
-
-      {/* Tip / nozzle */}
-      <Rect
-        x={x - 2}
-        y={y + tubeHeight + 20}
-        width={4}
-        height={16}
-        fill="#94A3B8"
-        cornerRadius={[0, 0, 2, 2]}
-      />
-
-      {/* Top cap */}
-      <Rect
-        x={x - tubeWidth / 2 - 2}
-        y={tubeTop - 8}
-        width={tubeWidth + 4}
-        height={6}
-        fill="#CBD5E1"
-        cornerRadius={3}
-      />
+      <Line points={[x - 1.2, stopY + 7, x - 0.6, y + tubeHeight + 33]} stroke="white" strokeWidth={0.8} opacity={0.6} listening={false} />
     </Group>
   );
 }
